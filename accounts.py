@@ -56,6 +56,10 @@ def credentials(data):
     return None
 
 
+def valid_display_name(name):
+    return isinstance(name, str) and name.isprintable() and 2 <= len(name.strip()) <= 24
+
+
 class Accounts:
     def __init__(self, connect):
         self.connect = connect
@@ -79,7 +83,7 @@ class Accounts:
         name = data.get("name")
         email = normalized_email(data.get("email"))
         password = data.get("password")
-        if not isinstance(name, str) or not name.isprintable() or not 2 <= len(name.strip()) <= 24:
+        if not valid_display_name(name):
             errors["name"] = "Informe um nome de exibição de 2 a 24 caracteres."
         if email is None:
             errors["email"] = "Informe um e-mail válido."

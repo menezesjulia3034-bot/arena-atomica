@@ -8,11 +8,11 @@ import sqlite3
 import time
 from threading import BoundedSemaphore, Lock
 
-from accounts import Accounts, SESSION_SECONDS
+from accounts import Accounts, SESSION_SECONDS, valid_display_name
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 QUESTIONS = json.loads((ROOT / "questions.json").read_text(encoding="utf-8"))
@@ -217,6 +217,30 @@ class Game:
                 "accuracy": round(100 * hits / (hits + errors)) if hits + errors else None,
                 "bestStreak": best, "review": review}
 
+    @staticmethod
+    def history_item(row, match, side):
+        winner = match["winner"]
+        return {"id": row["id"], "opponent": match["players"][1-side]["name"],
+                "outcome": "Empate" if winner is None else ("Vitória" if winner == side else "Derrota"),
+                "rounds": len(match["log"]), "ended": row["ended"]}
+
+    def history_page(self, token, page, outcome):
+        page_size = 10
+        with closing(self.connect()) as db:
+            rows = db.execute("""
+                WITH duels AS (
+                    SELECT *, second=? AS side, json_extract(data, '$.winner') AS winner
+                    FROM matches WHERE ended IS NOT NULL AND (first=? OR second=?)
+                )
+                SELECT * FROM duels WHERE (?='' OR ?=CASE
+                    WHEN winner IS NULL THEN 'draw'
+                    WHEN winner=side THEN 'win'
+                    ELSE 'loss' END)
+                ORDER BY ended DESC, id DESC LIMIT ? OFFSET ?
+            """, (token, token, token, outcome, outcome, page_size + 1, (page - 1) * page_size)).fetchall()
+        return {"items": [self.history_item(row, json.loads(row["data"]), row["side"])
+                          for row in rows[:page_size]], "hasNext": len(rows) > page_size}
+
     def snapshot(self, db, token, now):
         profile = db.execute("SELECT name, chemist, ready FROM players WHERE token=?", (token,)).fetchone()
         row = self.active_row(db, token)
@@ -226,14 +250,12 @@ class Game:
         history = []
         missed_topics = Counter()
         for item in db.execute("""SELECT * FROM matches WHERE ended IS NOT NULL AND (first=? OR second=?)
-                                  ORDER BY ended DESC LIMIT 10""", (token, token)):
+                                  ORDER BY ended DESC, id DESC LIMIT 10""", (token, token)):
             old = json.loads(item["data"])
             side = int(item["second"] == token)
             missed_topics.update(question(entry["question"])[4] for entry in old["log"]
                                  if entry["choices"][side] is not None and not entry["correct"][side])
-            history.append({"id": old["id"], "opponent": old["players"][1-side]["name"],
-                            "outcome": "Empate" if old["winner"] is None else ("Vitória" if old["winner"] == side else "Derrota"),
-                            "rounds": len(old["log"])})
+            history.append(self.history_item(item, old, side))
         state = {"profile": {"name": profile["name"], "chemist": profile["chemist"]},
                  "ready": profile["ready"] is not None, "now": now, "history": history, "match": None,
                  "reviewTopics": [{"topic": topic, "misses": count} for topic, count in missed_topics.most_common(3)],
@@ -446,6 +468,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
             else:
                 self.respond(200, json.dumps(profile).encode("utf-8"), "application/json")
+        elif route == "/api/history":
+            account = self.account()
+            if account is None:
+                self.json(401, {"error": "Entre na sua conta para continuar."})
+                return
+            try:
+                query = parse_qs(self.path.partition("?")[2], max_num_fields=10)
+                page = int(query.get("page", ["1"])[0])
+                outcome = query.get("outcome", [""])[0]
+                if not 1 <= page <= (2**63 - 1) // 10 or outcome not in ("", "win", "loss", "draw"):
+                    raise ValueError
+            except ValueError:
+                self.json(400, {"error": "Página ou resultado inválido."})
+                return
+            self.json(200, self.server.game.history_page(account["player"], page, outcome))
         elif route.startswith("/api/history/"):
             account = self.account()
             result = self.server.game.history_result(account["player"], route.removeprefix("/api/history/")) if account else None
@@ -461,7 +498,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path not in ("/api/ready", "/api/cancel", "/api/answer", "/api/leave",
-                             "/api/auth/register", "/api/auth/login", "/api/auth/logout"):
+                             "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/profile"):
             self.send_error(404)
             return
         if not self.can_write():
@@ -485,6 +522,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path.startswith("/api/auth/"):
             self.auth(self.path.rsplit("/", 1)[1], payload)
+        elif self.path == "/api/profile":
+            account = self.account()
+            if account is None:
+                self.json(401, {"error": "Entre na sua conta para continuar."})
+                return
+            name = payload.get("name")
+            if not valid_display_name(name):
+                self.json(400, {"error": "Informe um nome de exibição de 2 a 24 caracteres."})
+                return
+            with closing(self.server.game.connect()) as db:
+                db.execute("UPDATE players SET name=? WHERE token=?", (name.strip(), account["player"]))
+            self.json(200, {"name": name.strip()})
         else:
             self.api(self.path, payload)
 

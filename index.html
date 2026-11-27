@@ -15,7 +15,7 @@
 <header class="top">
   <div class="top-inner">
     <a class="brand" href="/" aria-label="Reação, início"><span class="logo" aria-hidden="true">⚗</span>REAÇÃO<span class="accent">!</span></a>
-    <nav id="account-nav" aria-label="Menu principal" hidden><button id="menu-tab" aria-pressed="true">Lobby</button><button id="history-tab" aria-pressed="false">Histórico</button><button id="profile-tab" aria-pressed="false" disabled>Perfil</button></nav>
+    <nav id="account-nav" aria-label="Menu principal" hidden><button id="dashboard-tab" aria-pressed="false">Painel</button><button id="menu-tab" aria-pressed="true">Lobby</button><button id="history-tab" aria-pressed="false">Histórico</button><button id="profile-tab" aria-pressed="false" disabled>Perfil</button></nav>
     <button type="button" id="how" class="link-button" disabled>Como jogar</button>
     <span class="online" id="online" role="status">Conectando…</span>
   </div>
@@ -118,9 +118,36 @@
       <p id="error" class="error" role="alert" hidden></p>
     </aside>
   </div>
+  <section class="panel history" id="dashboard-view" hidden aria-labelledby="dashboard-title">
+    <h2 id="dashboard-title">Meu painel</h2>
+    <p id="dashboard-name"></p>
+    <div class="study-actions">
+      <button type="button" id="dashboard-arena" class="primary">Ir para a arena</button>
+      <button type="button" id="dashboard-training" class="link-button">Treinar sozinho</button>
+      <button type="button" id="dashboard-study" class="link-button">Laboratório de estudos</button>
+    </div>
+    <div id="dashboard-recent"></div>
+  </section>
   <section class="panel history" id="history-view" hidden aria-labelledby="history-title">
-    <h2 id="history-title">Últimos duelos</h2>
+    <h2 id="history-title">Histórico de duelos</h2>
+    <div class="training-filters">
+      <label>Resultado
+        <select id="history-filter">
+          <option value="">Todos</option>
+          <option value="win">Vitórias</option>
+          <option value="loss">Derrotas</option>
+          <option value="draw">Empates</option>
+        </select>
+      </label>
+    </div>
+    <p id="history-status" class="panel-note" role="status"></p>
+    <button type="button" id="history-retry" class="link-button" hidden>Tentar novamente</button>
     <div id="history-list"></div>
+    <div class="study-actions">
+      <button type="button" id="history-prev" class="link-button" disabled>Anterior</button>
+      <button type="button" id="history-next" class="link-button" disabled>Próxima</button>
+    </div>
+    <div id="history-topics"></div>
   </section>
   <section class="panel profile" id="profile-view" hidden aria-labelledby="profile-title">
     <h2 id="profile-title">Meu perfil</h2>
@@ -130,6 +157,12 @@
         <span class="element" id="profile-element" aria-hidden="true"></span>
         <div><strong id="profile-name"></strong><small id="profile-chemist"></small></div>
       </div>
+      <form id="profile-edit">
+        <label for="profile-display-name" class="field-label">Nome de exibição</label>
+        <input id="profile-display-name" required minlength="2" maxlength="24" autocomplete="nickname">
+        <div class="study-actions"><button type="submit" id="profile-save" class="link-button">Salvar nome</button></div>
+        <p id="profile-edit-status" class="panel-note" role="status"></p>
+      </form>
       <dl id="profile-stats" class="profile-stats"></dl>
       <p id="profile-account" class="panel-note"></p>
       <div class="study-actions">

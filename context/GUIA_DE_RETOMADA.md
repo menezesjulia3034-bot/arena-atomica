@@ -24,7 +24,7 @@ Este documento é contexto de trabalho para retomar o projeto em uma sessão nov
 | `tests/test_duel.py`, `tests/test_http.py` | Regras e persistência do duelo, sessões, validação HTTP, isolamento do histórico e compatibilidade de dados. |
 | `Dockerfile`, `compose.yaml`, `.dockerignore` | Contêiner sem root, lista de arquivos incluídos, volume do SQLite, porta e origem pública. Ao criar um módulo necessário em runtime, confira também essa lista. |
 
-O perfil apresenta estatísticas reais de duelos concluídos e o último químico escolhido. O histórico lista os dez duelos mais recentes, abre detalhes privados e sugere temas com base nos erros marcados. O laboratório pode ser consultado como visitante. Duelos, treino, perfil e histórico exigem conta.
+O painel pós-login exibe até três duelos recentes e dá acesso à arena, ao treino e ao laboratório. O perfil permite editar o nome de exibição e apresenta estatísticas reais de duelos concluídos e o último químico escolhido. O histórico exibe dez duelos por página, filtra por resultado, abre detalhes privados e sugere temas com base nos erros marcados nos dez duelos mais recentes. O laboratório pode ser consultado como visitante. Duelos, treino, perfil e histórico exigem conta.
 
 ## Invariantes a preservar
 
@@ -54,7 +54,6 @@ Para verificar o multiplayer, use **duas contas em dois perfis de navegador**. P
 ## Próximos passos conhecidos
 
 - **Recuperação de senha:** falta definir o serviço de entrega de e-mail. Não declare que a recuperação funciona até implementar e verificar o envio e o fluxo de redefinição.
-- **Painel, perfil e histórico:** próxima fase do plano. Reaproveite a conta e o histórico de duelos para um painel pós-login, perfil editável e histórico paginado e filtrável, com dados reais.
 - **Treino e biblioteca:** persistir atividades por conta e validar pontuação no servidor antes de usá-la para estatísticas. Evoluir treino livre, simulado e revisão de erros; depois ampliar o currículo e registrar progresso de estudo.
 - **Ranking, XP, conquistas e desafios:** dependem de regras de negócio. Confirme critérios antes de criar pontuações, recompensas ou competição pública.
 

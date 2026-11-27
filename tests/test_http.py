@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -81,6 +82,56 @@ class HttpTest(unittest.TestCase):
         self.assertIn("Max-Age=0", headers["Set-Cookie"])
         self.assertFalse(state(one)["authenticated"])
         self.assertTrue(state(two)["authenticated"])
+
+    def test_profile_name_update_survives_login(self):
+        path = "/api/profile"
+        cookie = self.session("marie@example.com")
+        self.assertEqual(self.post(path, {"name": "Nova Marie"})[0], 401)
+        for name in (" ", "Ma\nrie", 42, "M" * 25):
+            self.assertEqual(self.post(path, {"name": name}, Cookie=cookie)[0], 400)
+        original = json.loads(self.request("GET", "/api/state", Cookie=cookie)[2])["account"]
+        self.assertEqual(self.post(path, {"name": "  Nova Marie  "}, Cookie=cookie)[0], 200)
+        _, headers, _ = self.post("/api/auth/login", {"email": "marie@example.com", "password": self.password})
+        second = headers["Set-Cookie"].split(";")[0]
+        state = json.loads(self.request("GET", "/api/state", Cookie=second)[2])
+        self.assertEqual(state["account"], original)
+        self.assertEqual(state["profile"]["name"], "Nova Marie")
+
+    def test_history_paginates_and_filters_from_each_players_perspective(self):
+        marie = self.session("marie@example.com")
+        rosa = self.session("rosa@example.com", "Rosa")
+        other = self.session("other@example.com", "Outra")
+        path = "/api/history"
+        self.assertEqual(self.request("GET", path)[0], 401)
+        for query in ("page=0", "page=" + "9" * 30, "outcome=invalid"):
+            self.assertEqual(self.request("GET", f"{path}?{query}", Cookie=marie)[0], 400)
+        with closing(self.app.game.connect()) as db:
+            first, second = [db.execute("SELECT player FROM accounts WHERE email=?", (email,)).fetchone()[0]
+                             for email in ("marie@example.com", "rosa@example.com")]
+            for index in range(12):
+                match = {"winner": index % 2, "players": [{"name": "Marie"}, {"name": "Rosa"}], "log": []}
+                db.execute("INSERT INTO matches VALUES (?, ?, ?, ?, ?)",
+                           (str(index), first, second, json.dumps(match), index))
+            db.execute("INSERT INTO matches VALUES ('draw', ?, ?, ?, 12)",
+                       (first, second, json.dumps(dict(match, winner=None))))
+
+        def history(cookie, query=""):
+            status, _, body = self.request("GET", path + query, Cookie=cookie)
+            self.assertEqual(status, 200)
+            return json.loads(body)
+
+        page_one = history(marie)
+        page_two = history(marie, "?page=2")
+        self.assertTrue(page_one["hasNext"])
+        self.assertFalse(page_two["hasNext"])
+        self.assertEqual([row["id"] for row in page_one["items"] + page_two["items"]],
+                         ["draw"] + [str(index) for index in reversed(range(12))])
+        for cookie, winner in ((marie, 0), (rosa, 1)):
+            self.assertEqual([row["id"] for row in history(cookie, "?outcome=win")["items"]],
+                             [str(index) for index in reversed(range(winner, 12, 2))])
+            self.assertEqual(len(history(cookie, "?outcome=loss")["items"]), 6)
+            self.assertEqual([row["id"] for row in history(cookie, "?outcome=draw")["items"]], ["draw"])
+        self.assertEqual(history(other), {"items": [], "hasNext": False})
 
     def test_password_confirmation_and_session_expiry(self):
         invalid = {"name": "Marie", "email": "marie@example.com", "password": self.password, "confirmation": "different"}

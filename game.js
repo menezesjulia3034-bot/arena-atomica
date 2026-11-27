@@ -14,7 +14,7 @@ const forfeitLabels = {
   disconnect: 'O duelo terminou por desconexão.',
 };
 let state, view='arena', connected=false, pending=false, inFlight=null;
-let dismissed, lastBattle='', lastHistory='', sceneKey='', deadline=null;
+let dismissed, lastBattle='', lastDashboard='', sceneKey='', deadline=null;
 let lastFighters='', lastRoom='', celebratedMatch='';
 let serverClock={at:0,now:0};
 
@@ -68,15 +68,22 @@ function setView(next) {
   $('auth-view').hidden=next!=='auth';
   $('account-nav').hidden=!state?.authenticated;
   $('arena-view').hidden=next!=='arena';
+  $('dashboard-view').hidden=next!=='dashboard';
   $('history-view').hidden=next!=='history';
   $('profile-view').hidden=next!=='profile';
   $('training-view').hidden=next!=='training';
   $('study-view').hidden=next!=='study';
+  $('dashboard-tab').setAttribute('aria-pressed',String(next==='dashboard'));
   $('menu-tab').setAttribute('aria-pressed',String(next==='arena'));
   $('history-tab').setAttribute('aria-pressed',String(next==='history'));
   $('profile-tab').setAttribute('aria-pressed',String(next==='profile'));
   render();
+  if(next==='history') loadHistory(1);
 }
+$('dashboard-tab').addEventListener('click',()=>setView('dashboard'));
+$('dashboard-arena').addEventListener('click',()=>setView('arena'));
+$('dashboard-training').addEventListener('click',()=>practice.open());
+$('dashboard-study').addEventListener('click',()=>study.open());
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));
 $('profile-history').addEventListener('click',()=>setView('history'));
@@ -103,6 +110,8 @@ async function loadProfile() {
     if(profileLoad!==requestId || state?.account?.id!==accountId) return;
     const chemist=chemists[data.chemist];
     $('profile-name').textContent=data.name;
+    $('profile-display-name').value=data.name;
+    $('profile-edit-status').textContent='';
     const account=state.account;
     $('profile-account').textContent=account.email+' · Conta '+account.id+' · Desde '+new Date(account.created*1000).toLocaleDateString('pt-BR');
     $('profile-chemist').textContent='Último químico escolhido · '+chemist.name;
@@ -128,6 +137,44 @@ async function loadProfile() {
     $('profile-retry').hidden=false;
   }
 }
+$('profile-edit').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(pending) return;
+  pending=true;
+  const save=$('profile-save');
+  const input=$('profile-display-name');
+  const status=$('profile-edit-status');
+  save.disabled=input.disabled=true;
+  status.textContent='Salvando…';
+  try {
+    if(inFlight) await inFlight;
+    if(!state?.authenticated) return;
+    const response=await fetch('/api/profile',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:input.value}),signal:AbortSignal.timeout(5000),
+    });
+    if(response.status===401) {
+      await request('state');
+      return;
+    }
+    const data=await response.json();
+    if(!response.ok) {
+      status.textContent=data.error;
+      input.focus();
+      return;
+    }
+    $('profile-name').textContent=input.value=data.name;
+    status.textContent='Nome salvo.';
+    await request('state');
+  } catch {
+    status.textContent='Não foi possível salvar o nome. Tente novamente.';
+  } finally {
+    pending=false;
+    save.disabled=input.disabled=false;
+    render();
+  }
+});
+
 $('how').addEventListener('click',()=>$('instructions').showModal());
 $('player-name').addEventListener('input',render);
 
@@ -171,16 +218,7 @@ function renderRoom(match) {
   }));
 }
 
-function renderHistory() {
-  const items=state?.history || [];
-  const topics=state?.reviewTopics || [];
-  const signature=JSON.stringify([connected,items,topics]);
-  if(signature===lastHistory) return;
-  lastHistory=signature;
-  if(!items.length) {
-    $('history-list').replaceChildren(make('p',connected ? 'Seus duelos concluídos aparecerão aqui.' : 'O servidor está indisponível.','panel-note'));
-    return;
-  }
+function duelList(items) {
   const list=make('ul');
   for(const item of items) {
     const row=make('li');
@@ -190,23 +228,87 @@ function renderHistory() {
     details.setAttribute('aria-label','Detalhes do duelo contra '+item.opponent);
     details.addEventListener('click',()=>openHistoryResult(item.id));
     const info=make('span','Contra '+item.opponent+' · '+rounds);
-    info.append(make('small',item.outcome));
+    const date=new Date(item.ended*1000).toLocaleDateString('pt-BR');
+    info.append(make('small',item.outcome+' · '+date));
     row.append(info,details);
     list.append(row);
   }
+  return list;
+}
+
+function renderDashboard() {
+  const recent=state.history.slice(0,3);
+  const signature=JSON.stringify([state.account.id,state.profile.name,recent]);
+  if(signature===lastDashboard) return;
+  lastDashboard=signature;
+  $('dashboard-name').textContent='Olá, '+state.profile.name+'!';
+  $('dashboard-recent').replaceChildren(make('h3','Duelos recentes'),
+    recent.length ? duelList(recent) : make('p','Seus duelos concluídos aparecerão aqui.','panel-note'));
+}
+
+function renderReviewTopics() {
+  const topics=state?.reviewTopics || [];
+  const content=$('history-topics');
+  if(!topics.length) {
+    content.replaceChildren();
+    return;
+  }
+  const suggestions=make('div',undefined,'study-actions');
+  suggestions.append(...topics.map(({topic,misses})=>{
+    const button=make('button',topic+' · '+misses+(misses===1 ? ' erro' : ' erros'),'link-button');
+    button.type='button';
+    button.addEventListener('click',()=>study.open(topic));
+    return button;
+  }));
+  content.replaceChildren(make('h3','Sugestões de revisão'),
+    make('p','Temas com mais erros nos seus últimos duelos.'),suggestions);
+}
+
+let historyPage=1;
+let historyLoad;
+async function loadHistory(page) {
+  historyLoad?.abort();
+  const controller=new AbortController();
+  historyLoad=controller;
+  const accountId=state.account.id;
+  historyPage=page;
+  const filter=$('history-filter').value;
+  const status=$('history-status');
   const content=$('history-list');
-  content.replaceChildren(list);
-  if(topics.length) {
-    const suggestions=make('div',undefined,'study-actions');
-    suggestions.append(...topics.map(({topic,misses})=>{
-      const button=make('button',topic+' · '+misses+(misses===1 ? ' erro' : ' erros'),'link-button');
-      button.type='button';
-      button.addEventListener('click',()=>study.open(topic));
-      return button;
-    }));
-    content.append(make('h3','Sugestões de revisão'),make('p','Temas com mais erros nos seus últimos duelos.'),suggestions);
+  $('history-prev').disabled=$('history-next').disabled=true;
+  $('history-retry').hidden=true;
+  content.replaceChildren();
+  status.textContent='Carregando duelos…';
+  renderReviewTopics();
+  try {
+    const query=new URLSearchParams({page,outcome:filter});
+    const response=await fetch('/api/history?'+query,{
+      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
+    });
+    if(controller.signal.aborted || state?.account?.id!==accountId) return;
+    if(response.status===401) {
+      await request('state');
+      return;
+    }
+    if(!response.ok) throw new Error('Histórico indisponível');
+    const data=await response.json();
+    if(controller.signal.aborted || state?.account?.id!==accountId) return;
+    if(data.items.length) content.replaceChildren(duelList(data.items));
+    status.textContent=data.items.length ? 'Página '+page : 'Nenhum duelo nesta página.';
+    $('history-prev').disabled=page===1;
+    $('history-next').disabled=!data.hasNext;
+  } catch {
+    if(controller.signal.aborted || state?.account?.id!==accountId) return;
+    status.textContent='Não foi possível carregar o histórico.';
+    $('history-prev').disabled=page===1;
+    $('history-retry').hidden=false;
   }
 }
+
+$('history-filter').addEventListener('change',()=>loadHistory(1));
+$('history-prev').addEventListener('click',()=>loadHistory(historyPage-1));
+$('history-next').addEventListener('click',()=>loadHistory(historyPage+1));
+$('history-retry').addEventListener('click',()=>loadHistory(historyPage));
 
 function renderFighters(match,animatePoints) {
   const signature=JSON.stringify([match.id,match.hp,match.charge,match.scores,match.phase,match.round,match.connections,connected]);
@@ -462,7 +564,7 @@ function render() {
   const count=state?.online;
   $('online').textContent=connected ? count+' online' : 'Sem conexão';
   $('online').classList.toggle('connected',connected);
-  if(view==='history') renderHistory();
+  if(view==='dashboard') renderDashboard();
   const match=state?.match?.id!==dismissed ? state?.match : null;
   const preparing=match?.phase==='countdown';
   const playing=Boolean(match && !preparing);
@@ -470,8 +572,8 @@ function render() {
   const screen=finished ? 'result' : playing ? 'battle' : 'lobby';
   document.body.dataset.screen=view==='arena' ? screen : view;
   $('menu-tab').textContent=finished ? 'Resultado' : playing ? 'Arena' : 'Lobby';
-  $('eyebrow').textContent=view==='study' || view==='training' ? 'LABORATÓRIO' : view==='profile' ? 'PERFIL' : view==='history' ? 'HISTÓRICO' : finished ? 'DUELO ENCERRADO' : 'DUELO ONLINE / 1 × 1';
-  $('subtitle').textContent=view==='study' ? 'Revise conceitos com exemplos e exercícios.' : view==='training' ? 'Pratique por assunto e revise no seu ritmo.' : view==='profile' ? 'Seu desempenho nos duelos concluídos.' : view==='history' ? 'Acompanhe seus duelos encerrados.' : finished ?
+  $('eyebrow').textContent=view==='study' || view==='training' ? 'LABORATÓRIO' : view==='dashboard' ? 'PAINEL' : view==='profile' ? 'PERFIL' : view==='history' ? 'HISTÓRICO' : finished ? 'DUELO ENCERRADO' : 'DUELO ONLINE / 1 × 1';
+  $('subtitle').textContent=view==='study' ? 'Revise conceitos com exemplos e exercícios.' : view==='training' ? 'Pratique por assunto e revise no seu ritmo.' : view==='dashboard' ? 'Acesse seus duelos e atividades de estudo.' : view==='profile' ? 'Seu desempenho nos duelos concluídos.' : view==='history' ? 'Acompanhe seus duelos encerrados.' : finished ?
     'Confira seu desempenho e revise as questões.' : playing ?
       'Cada acerto vale um ponto. A vida decide o duelo.' : 'Escolha seu químico, fique pronto e desafie outro jogador.';
   $('lobby').hidden=playing;
@@ -547,7 +649,12 @@ async function request(action,payload) {
         $('profile-account').textContent='';
         if($('history-detail').open) $('history-detail').close();
         if($('instructions').open) $('instructions').close();
-        lastHistory='';
+        historyLoad?.abort();
+        $('history-list').replaceChildren();
+        $('history-topics').replaceChildren();
+        $('history-filter').value='';
+        $('dashboard-recent').replaceChildren();
+        lastDashboard='';
       }
       if(expired || view!=='study') setView('auth');
       if(expired) $('auth-feedback').textContent='Sua sessão terminou. Entre novamente para continuar.';
@@ -557,9 +664,9 @@ async function request(action,payload) {
     const newAccount=state?.account?.id!==next.account.id;
     if(newAccount) {
       renderSettings(next.rules);
-      $('player-name').value=next.profile.name;
       document.querySelector('[name=chemist][value="'+next.profile.chemist+'"]').checked=true;
     }
+    $('player-name').value=next.profile.name;
     const oldMatch=state?.match?.id;
     state=next;
     serverClock={now:state.now,at:performance.now()};
@@ -569,7 +676,7 @@ async function request(action,payload) {
       sayError(state.error);
       $('error').dataset.connection='false';
     }
-    if(newAccount) setView('arena');
+    if(newAccount) setView('dashboard');
     if(state.match?.id && state.match.id!==oldMatch && state.match.phase!=='finished' && view!=='arena') setView('arena');
   } catch {
     connected=false;
