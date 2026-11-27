@@ -85,6 +85,7 @@ $('dashboard-progress-retry').addEventListener('click',refreshDashboardProgress)
 $('dashboard-tab').addEventListener('click',()=>setView('dashboard'));
 $('dashboard-arena').addEventListener('click',()=>setView('arena'));
 $('dashboard-training').addEventListener('click',()=>practice.open());
+$('dashboard-training-history').addEventListener('click',()=>practice.openHistory());
 $('dashboard-study').addEventListener('click',()=>study.resume());
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));

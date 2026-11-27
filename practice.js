@@ -69,7 +69,7 @@ const practice = (() => {
     return data;
   }
 
-  async function setup(topic=topicSelect.value) {
+  async function setup(topic=topicSelect.value,{focusHistory=false}={}) {
     clear();
     const current=version;
     message('Carregando treino…');
@@ -79,7 +79,7 @@ const practice = (() => {
       topicSelect.replaceChildren(...topics.map(name=>new Option(name,name)));
       if(topics.includes(topic)) topicSelect.value=topic;
       showTotals(progress);
-      hasHistory=progress.attempts>0;
+      hasHistory=focusHistory || progress.attempts>0;
       $('training-history').hidden=!hasHistory;
       renderHistory(recent,1,progress.attempts>recent.length);
       renderMode();
@@ -93,11 +93,13 @@ const practice = (() => {
         form.hidden=false;
       }
       message();
-      if(view==='training' && active) resume.focus();
+      if(focusHistory && !progress.attempts) historyStatus.textContent='Seus treinos concluídos aparecerão aqui.';
+      if(view==='training' && focusHistory) $('training-history-title').focus();
+      else if(view==='training' && active) resume.focus();
       else if(view==='training') (topicSelect.disabled ? modeSelect : topicSelect).focus();
     } catch(error) {
       if(current!==version) return;
-      message(error.status ? error.message : 'Não foi possível carregar o treino.',()=>setup(topic));
+      message(error.status ? error.message : 'Não foi possível carregar o treino.',()=>setup(topic,{focusHistory}));
     }
   }
 
@@ -162,7 +164,7 @@ const practice = (() => {
       form.hidden=pending.hidden=$('training-history').hidden=true;
       message();
       showResult(result,id);
-      historyBack.hidden=false;
+      historyBack.textContent='Voltar ao histórico';
       historyBack.onclick=()=>{
         version++;
         $('training-result').hidden=$('training-reset').hidden=historyBack.hidden=true;
@@ -294,8 +296,9 @@ const practice = (() => {
     $('training-round').hidden=true;
     $('training-result').hidden=false;
     $('training-reset').hidden=false;
-    historyBack.hidden=true;
-    historyBack.onclick=null;
+    historyBack.hidden=false;
+    historyBack.textContent='Ver histórico';
+    historyBack.onclick=openHistory;
     $('training-score').textContent=score+' de '+total+' acertos';
     $('training-review').open=false;
     $('training-review').hidden=redo.hidden=!mistakes.length;
@@ -321,6 +324,11 @@ const practice = (() => {
     setup(topic);
   }
 
+  function openHistory() {
+    setView('training');
+    setup(undefined,{focusHistory:true});
+  }
+
   $('training-new').addEventListener('click',()=>{
     version++;
     pending.hidden=true;
@@ -340,5 +348,5 @@ const practice = (() => {
     setView('arena');
     $('training-open').focus();
   });
-  return {open,clear};
+  return {open,openHistory,clear};
 })();
