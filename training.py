@@ -8,6 +8,7 @@ from pathlib import Path
 BANK = json.loads(Path(__file__).with_name("training.json").read_text(encoding="utf-8"))
 RNG = secrets.SystemRandom()
 REVIEW_TOPIC = "Revisão de erros"
+HISTORY_PAGE_SIZE = 10
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS training_attempts (
     id TEXT PRIMARY KEY,
@@ -54,14 +55,28 @@ class Training:
             FROM training_attempts WHERE account=? AND finished IS NOT NULL
         """, (account,)).fetchone())
 
+    @staticmethod
+    def history_rows(db, account, page=1, mode=""):
+        rows = db.execute("""
+            SELECT id, topic, difficulty, hits, total, finished
+            FROM training_attempts
+            WHERE account=? AND finished IS NOT NULL AND (
+                ?='' OR ?=CASE WHEN topic='' THEN 'exam'
+                               WHEN topic=? THEN 'review'
+                               ELSE 'practice' END)
+            ORDER BY finished DESC, id DESC LIMIT ? OFFSET ?
+        """, (account, mode, mode, REVIEW_TOPIC, HISTORY_PAGE_SIZE + 1,
+              (page - 1) * HISTORY_PAGE_SIZE)).fetchall()
+        return {"items": [dict(row) for row in rows[:HISTORY_PAGE_SIZE]], "hasNext": len(rows) > HISTORY_PAGE_SIZE}
+
+    def history(self, account, page, mode):
+        with closing(self.connect()) as db:
+            return self.history_rows(db, account, page, mode)
+
     def overview(self, account):
         with closing(self.connect()) as db:
             totals = self.totals(db, account)
-            recent = db.execute("""
-                SELECT id, topic, difficulty, hits, total, finished
-                FROM training_attempts WHERE account=? AND finished IS NOT NULL
-                ORDER BY finished DESC, id DESC LIMIT 10
-            """, (account,)).fetchall()
+            recent = self.history_rows(db, account)["items"]
             active = db.execute("""
                 SELECT id, topic, difficulty, total, questions, answers
                 FROM training_attempts WHERE account=? AND finished IS NULL
@@ -70,7 +85,7 @@ class Training:
         if active is not None:
             pending = {key: active[key] for key in ("id", "topic", "difficulty", "total")}
             pending["question"] = public_question(json.loads(active["questions"]), len(json.loads(active["answers"])))
-        return {"topics": list(BANK), "progress": totals, "recent": [dict(row) for row in recent], "active": pending}
+        return {"topics": list(BANK), "progress": totals, "recent": recent, "active": pending}
 
     def completed_attempt(self, account, attempt):
         with closing(self.connect()) as db:

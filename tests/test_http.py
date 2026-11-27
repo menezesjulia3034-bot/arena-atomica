@@ -265,6 +265,42 @@ class HttpTest(unittest.TestCase):
         saved = json.loads(self.request("GET", base + "/results/" + original["id"], Cookie=cookie)[2])
         self.assertEqual(saved["mistakes"], original_result["mistakes"])
 
+    def test_training_history_paginates_filters_and_isolates_attempts(self):
+        path = "/api/training/history"
+        cookie = self.session("marie@example.com")
+        other = self.session("other@example.com", "Rosa")
+        self.assertEqual(self.request("GET", path)[0], 401)
+        for query in ("page=0", "page=" + "9" * 30, "mode=invalid"):
+            self.assertEqual(self.request("GET", f"{path}?{query}", Cookie=cookie)[0], 400)
+        with closing(self.app.game.connect()) as db:
+            accounts = {row["email"]: row["id"] for row in db.execute("SELECT email, id FROM accounts")}
+            topics = ("Ácidos e bases", "", "Revisão de erros")
+            for index in range(12):
+                db.execute("""
+                    INSERT INTO training_attempts (id, account, topic, difficulty, questions, answers, total, finished)
+                    VALUES (?, ?, ?, 0, '[]', '[]', 1, ?)
+                """, (str(index), accounts["marie@example.com"], topics[index % 3], index))
+            db.execute("""
+                INSERT INTO training_attempts (id, account, topic, difficulty, questions, answers, total)
+                VALUES ('active', ?, '', 0, '[]', '[]', 1)
+            """, (accounts["marie@example.com"],))
+
+        def history(query="", session=cookie):
+            status, _, body = self.request("GET", path + query, Cookie=session)
+            self.assertEqual(status, 200)
+            return json.loads(body)
+
+        first = history()
+        second = history("?page=2")
+        self.assertTrue(first["hasNext"])
+        self.assertFalse(second["hasNext"])
+        self.assertEqual([row["id"] for row in first["items"] + second["items"]],
+                         [str(index) for index in reversed(range(12))])
+        for index, mode in enumerate(("practice", "exam", "review")):
+            self.assertEqual([row["id"] for row in history("?mode=" + mode)["items"]],
+                             [str(value) for value in reversed(range(index, 12, 3))])
+        self.assertEqual(history(session=other), {"items": [], "hasNext": False})
+
     def test_study_lessons_are_public_and_completion_is_private(self):
         path = "/api/study"
         topic = "Ácidos e bases"

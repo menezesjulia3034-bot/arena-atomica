@@ -9,7 +9,7 @@ import time
 from threading import BoundedSemaphore, Lock
 
 from accounts import Accounts, SESSION_SECONDS, valid_display_name
-from training import BANK as TRAINING_BANK, Training
+from training import BANK as TRAINING_BANK, HISTORY_PAGE_SIZE, Training
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -512,6 +512,8 @@ class Handler(BaseHTTPRequestHandler):
                             "completed": self.server.game.study_progress(account["id"]) if account else []})
         elif route == "/api/training":
             self.training_api("overview")
+        elif route == "/api/training/history":
+            self.training_api("history")
         elif route.startswith("/api/training/results/"):
             self.training_api("result", route.removeprefix("/api/training/results/"))
         elif route == "/api/history":
@@ -608,6 +610,17 @@ class Handler(BaseHTTPRequestHandler):
         training = self.server.game.training
         if action == "overview":
             self.json(200, training.overview(account["id"]))
+        elif action == "history":
+            try:
+                query = parse_qs(self.path.partition("?")[2], max_num_fields=10)
+                page = int(query.get("page", ["1"])[0])
+                mode = query.get("mode", [""])[0]
+                if not 1 <= page <= (2**63 - 1) // HISTORY_PAGE_SIZE or mode not in ("", "exam", "practice", "review"):
+                    raise ValueError
+            except ValueError:
+                self.json(400, {"error": "Página ou modo inválido."})
+                return
+            self.json(200, training.history(account["id"], page, mode))
         elif action == "result":
             self.json(*training.result(account["id"], payload))
         elif action == "start":

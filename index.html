@@ -242,8 +242,24 @@
       <button id="training-redo" class="link-button" type="button" hidden>Refazer questões erradas</button>
     </section>
     <section id="training-history" class="history" hidden aria-labelledby="training-history-title">
-      <h3 id="training-history-title">Treinos recentes</h3>
+      <h3 id="training-history-title">Histórico de treinos</h3>
+      <div class="training-filters">
+        <label>Modo da atividade
+          <select id="training-history-mode">
+            <option value="">Todos</option>
+            <option value="practice">Por assunto</option>
+            <option value="exam">Simulado</option>
+            <option value="review">Revisão de erros</option>
+          </select>
+        </label>
+      </div>
+      <p id="training-history-status" class="panel-note" role="status"></p>
       <ul id="training-history-list"></ul>
+      <div class="study-actions">
+        <button id="training-history-prev" class="link-button" type="button" disabled>Anterior</button>
+        <button id="training-history-next" class="link-button" type="button" disabled>Próxima</button>
+        <button id="training-history-retry" class="link-button" type="button" hidden>Tentar novamente</button>
+      </div>
     </section>
     <div class="training-footer">
       <button id="training-reset" class="link-button" type="button" hidden>Escolher outro treino</button>

@@ -11,6 +11,12 @@ const practice = (() => {
   const redo=$('training-redo');
   const pending=$('training-pending');
   const resume=$('training-resume');
+  const historyMode=$('training-history-mode');
+  const historyStatus=$('training-history-status');
+  const historyPrev=$('training-history-prev');
+  const historyNext=$('training-history-next');
+  const historyRetry=$('training-history-retry');
+  let historyPage=1, historyLoad, hasHistory=false;
   let run, version=0, retryAction;
 
   difficultySelect.append(...difficulties.map((level,index)=>new Option(level,String(index))));
@@ -38,6 +44,9 @@ const practice = (() => {
     $('training-round').hidden=true;
     $('training-result').hidden=true;
     $('training-history').hidden=true;
+    hasHistory=false;
+    historyMode.value='';
+    historyRetry.hidden=true;
     $('training-history-list').replaceChildren();
     $('training-reset').hidden=true;
     $('training-total').textContent='';
@@ -68,7 +77,9 @@ const practice = (() => {
       topicSelect.replaceChildren(...topics.map(name=>new Option(name,name)));
       if(topics.includes(topic)) topicSelect.value=topic;
       showTotals(progress);
-      renderHistory(recent);
+      hasHistory=progress.attempts>0;
+      $('training-history').hidden=!hasHistory;
+      renderHistory(recent,1,progress.attempts>recent.length);
       renderMode();
       if(active) {
         $('training-pending-summary').textContent=(active.topic || 'Simulado')+' · '+difficulties[active.difficulty]+
@@ -94,8 +105,11 @@ const practice = (() => {
       : 'Seus treinos concluídos aparecerão aqui.';
   }
 
-  function renderHistory(recent) {
-    $('training-history').hidden=!recent.length;
+  function renderHistory(recent,page,hasNext) {
+    historyPage=page;
+    historyPrev.disabled=page===1;
+    historyNext.disabled=!hasNext;
+    historyStatus.textContent=recent.length ? 'Página '+page : 'Nenhuma tentativa neste filtro.';
     $('training-history-list').replaceChildren(...recent.map(item=>{
       const name=item.topic || 'Simulado';
       const date=new Date(item.finished*1000).toLocaleDateString('pt-BR');
@@ -109,6 +123,27 @@ const practice = (() => {
       row.append(info,button);
       return row;
     }));
+  }
+
+  async function loadHistory(page) {
+    const load=Symbol();
+    historyLoad=load;
+    const current=version;
+    historyPage=page;
+    historyPrev.disabled=historyNext.disabled=true;
+    historyRetry.hidden=true;
+    historyStatus.textContent='Carregando histórico…';
+    $('training-history-list').replaceChildren();
+    try {
+      const query=new URLSearchParams({page,mode:historyMode.value});
+      const {items,hasNext}=await send('/history?'+query);
+      if(current===version && historyLoad===load) renderHistory(items,page,hasNext);
+    } catch(error) {
+      if(current!==version || historyLoad!==load) return;
+      historyStatus.textContent=error.status ? error.message : 'Não foi possível carregar o histórico.';
+      historyPrev.disabled=page===1;
+      historyRetry.hidden=false;
+    }
   }
 
   async function openResult(id,button) {
@@ -225,7 +260,8 @@ const practice = (() => {
         if(view==='training') redo.focus();
       } else {
         form.hidden=false;
-        $('training-history').hidden=!$('training-history-list').childElementCount;
+        $('training-history').hidden=!hasHistory;
+        if(hasHistory) loadHistory(historyPage);
       }
       message(error.status ? error.message : 'Não foi possível começar o treino. Tente novamente.');
     }
@@ -273,6 +309,10 @@ const practice = (() => {
     message();
     modeSelect.focus();
   });
+  historyMode.addEventListener('change',()=>loadHistory(1));
+  historyPrev.addEventListener('click',()=>loadHistory(historyPage-1));
+  historyNext.addEventListener('click',()=>loadHistory(historyPage+1));
+  historyRetry.addEventListener('click',()=>loadHistory(historyPage));
   modeSelect.addEventListener('change',renderMode);
   retry.addEventListener('click',()=>retryAction?.());
   $('training-reset').addEventListener('click',()=>setup());
