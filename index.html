@@ -7,7 +7,6 @@
 <link rel="stylesheet" href="style.css">
 <script src="arena.js" defer></script>
 <script src="game.js" defer></script>
-<script src="training.js" defer></script>
 <script src="practice.js" defer></script>
 <script src="study.js" defer></script>
 </head>
@@ -187,7 +186,10 @@
   </section>
   <section class="panel profile" id="training-view" hidden aria-labelledby="training-title">
     <h2 id="training-title">Treino solo</h2>
-    <form id="training-form">
+    <p id="training-total" class="panel-note"></p>
+    <p id="training-status" class="panel-note" role="status"></p>
+    <button id="training-retry" class="link-button" type="button" hidden>Tentar novamente</button>
+    <form id="training-form" hidden>
       <div class="training-filters">
         <label>Assunto <select id="training-topic"></select></label>
         <label>Dificuldade <select id="training-difficulty"></select></label>

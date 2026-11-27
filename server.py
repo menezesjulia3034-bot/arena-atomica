@@ -9,6 +9,7 @@ import time
 from threading import BoundedSemaphore, Lock
 
 from accounts import Accounts, SESSION_SECONDS, valid_display_name
+from training import Training
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,7 +33,7 @@ SPECIAL_DAMAGE = 40
 RNG = secrets.SystemRandom()
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
           "/game.js": ("game.js", "text/javascript"), "/arena.js": ("arena.js", "text/javascript"),
-          "/training.js": ("training.js", "text/javascript"), "/practice.js": ("practice.js", "text/javascript"),
+          "/practice.js": ("practice.js", "text/javascript"),
           "/study.js": ("study.js", "text/javascript")}
 
 
@@ -69,6 +70,7 @@ class Game:
                 CREATE INDEX IF NOT EXISTS second_matches ON matches(second, ended);
             """)
         self.accounts = Accounts(self.connect)
+        self.training = Training(self.connect)
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
@@ -468,6 +470,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
             else:
                 self.respond(200, json.dumps(profile).encode("utf-8"), "application/json")
+        elif route == "/api/training":
+            self.training_api("overview")
         elif route == "/api/history":
             account = self.account()
             if account is None:
@@ -498,7 +502,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path not in ("/api/ready", "/api/cancel", "/api/answer", "/api/leave",
-                             "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/profile"):
+                             "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/profile",
+                             "/api/training/start", "/api/training/answer"):
             self.send_error(404)
             return
         if not self.can_write():
@@ -522,6 +527,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path.startswith("/api/auth/"):
             self.auth(self.path.rsplit("/", 1)[1], payload)
+        elif self.path.startswith("/api/training/"):
+            self.training_api(self.path.rsplit("/", 1)[1], payload)
         elif self.path == "/api/profile":
             account = self.account()
             if account is None:
@@ -536,6 +543,19 @@ class Handler(BaseHTTPRequestHandler):
             self.json(200, {"name": name.strip()})
         else:
             self.api(self.path, payload)
+
+    def training_api(self, action, payload=None):
+        account = self.account()
+        if account is None:
+            self.json(401, {"error": "Entre na sua conta para continuar."})
+            return
+        training = self.server.game.training
+        if action == "overview":
+            self.json(200, training.overview(account["id"]))
+        elif action == "start":
+            self.json(*training.start(account["id"], payload))
+        else:
+            self.json(*training.answer(account["id"], payload))
 
     def can_write(self):
         if self.headers.get("Sec-Fetch-Site") == "cross-site":

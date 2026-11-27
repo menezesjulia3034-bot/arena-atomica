@@ -36,7 +36,7 @@ No cadastro, **Transferir os duelos do perfil antigo deste navegador** aparece s
 
 Abra **Laboratório de estudos** no lobby ou clique em um tema recomendado no histórico. O laboratório cobre os cinco temas do Simulado P2 com conceitos e exemplos. **Praticar este assunto** abre o treino com o tema já selecionado. Também é possível entrar pelo botão **Treinar sozinho**.
 
-O banco solo tem 24 questões autorais, organizadas por assunto e dificuldade. Cada resposta traz uma explicação, e os erros podem ser revistos ao final. O treino roda no navegador e sua pontuação fica na sessão de treino.
+O banco solo tem 24 questões autorais, organizadas por assunto e dificuldade. Cada resposta traz uma explicação, e os erros podem ser revistos ao final. O servidor confere cada resposta antes de revelar o gabarito. Os treinos concluídos e os acertos ficam salvos na conta e aparecem no topo do treino, inclusive depois de entrar em outro navegador.
 
 ## Arquitetura e dados
 

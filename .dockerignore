@@ -5,7 +5,8 @@
 !style.css
 !game.js
 !arena.js
-!training.js
+!training.json
 !practice.js
 !study.js
 !accounts.py
+!training.py

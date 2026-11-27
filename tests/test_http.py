@@ -133,6 +133,49 @@ class HttpTest(unittest.TestCase):
             self.assertEqual([row["id"] for row in history(cookie, "?outcome=draw")["items"]], ["draw"])
         self.assertEqual(history(other), {"items": [], "hasNext": False})
 
+    def test_training_scores_on_server_and_persists_once_per_account(self):
+        path = "/api/training"
+        cookie = self.session("marie@example.com")
+        other = self.session("other@example.com", "Rosa")
+        self.assertEqual(self.request("GET", path)[0], 401)
+        self.assertEqual(self.request("GET", "/training.json")[0], 404)
+        self.assertEqual(self.request("GET", "/training.js")[0], 404)
+
+        def progress(session):
+            status, _, body = self.request("GET", path, Cookie=session)
+            self.assertEqual(status, 200)
+            return json.loads(body)["progress"]
+
+        def post(action, data, session=cookie, expected=200):
+            status, _, body = self.post(path + action, data, Cookie=session)
+            self.assertEqual(status, expected)
+            return json.loads(body)
+
+        post("/start", {"topic": "Ácidos e bases", "difficulty": True}, expected=400)
+        attempt = post("/start", {"topic": "Ácidos e bases", "difficulty": 0})
+        self.assertEqual(attempt["total"], 2)
+        self.assertEqual(set(attempt["question"]), {"index", "prompt", "options"})
+        payload = {"id": attempt["id"], "index": 0, "choice": 0}
+        post("/answer", payload, other, expected=404)
+        post("/answer", dict(payload, index=1), expected=409)
+        post("/answer", dict(payload, choice=4), expected=400)
+        first = post("/answer", payload)
+        self.assertEqual(first, post("/answer", payload))
+        post("/answer", dict(payload, choice=1), expected=409)
+        self.assertEqual(progress(cookie), {"attempts": 0, "hits": 0, "questions": 0})
+
+        payload = dict(payload, index=1, choice=1, score=100)
+        final = post("/answer", payload)
+        hits = int(first["correct"] == 0) + int(final["correct"] == 1)
+        self.assertEqual(final["score"], hits)
+        self.assertIsNone(final["next"])
+        self.assertEqual(final, post("/answer", payload))
+        _, headers, _ = self.post("/api/auth/login", {"email": "marie@example.com", "password": self.password})
+        second = headers["Set-Cookie"].split(";")[0]
+        self.app.game = server.Game(self.app.game.path)
+        self.assertEqual(progress(second), {"attempts": 1, "hits": hits, "questions": 2})
+        self.assertEqual(progress(other), {"attempts": 0, "hits": 0, "questions": 0})
+
     def test_password_confirmation_and_session_expiry(self):
         invalid = {"name": "Marie", "email": "marie@example.com", "password": self.password, "confirmation": "different"}
         status, _, body = self.post("/api/auth/register", invalid)

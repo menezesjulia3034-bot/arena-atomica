@@ -1,107 +1,173 @@
 'use strict';
 
 const practice = (() => {
-  let questions = [];
-  let missed = [];
-  let round = 0;
-  let answered = false;
+  const form=$('training-form');
+  const topicSelect=$('training-topic');
+  const difficultySelect=$('training-difficulty');
+  const status=$('training-status');
+  const retry=$('training-retry');
+  const next=$('training-next');
+  let run, version=0, retryAction;
 
-  function shuffle(items) {
-    const result=[...items];
-    for(let i=result.length-1;i>0;i--) {
-      const j=Math.floor(Math.random()*(i+1));
-      [result[i],result[j]]=[result[j],result[i]];
-    }
-    return result;
+  difficultySelect.append(...difficulties.map((level,index)=>new Option(level,String(index))));
+
+  function message(text='', action) {
+    status.textContent=text;
+    retryAction=action;
+    retry.hidden=!action;
   }
 
-  $('training-topic').append(...Object.keys(trainingBank).map(topic=>new Option(topic,topic)));
-  $('training-difficulty').append(...difficulties.map((level,index)=>new Option(level,String(index))));
-
-  function setup() {
-    $('training-form').hidden=false;
+  function clear() {
+    version++;
+    run=null;
+    form.hidden=true;
     $('training-round').hidden=true;
     $('training-result').hidden=true;
     $('training-reset').hidden=true;
+    $('training-total').textContent='';
+    $('training-mistakes').replaceChildren();
+    message();
   }
 
-  function showQuestion() {
-    const [prompt,correct,distractors,explanation]=questions[round];
-    answered=false;
-    $('training-progress').textContent='Questão '+(round+1)+' de '+questions.length;
+  async function send(action='', payload) {
+    const options=payload ? {
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
+    } : {};
+    const response=await fetch('/api/training'+action,{...options,signal:AbortSignal.timeout(5000)});
+    const data=await response.json();
+    if(!response.ok) {
+      if(response.status===401) await poll();
+      throw Object.assign(new Error(data.error),{status:response.status});
+    }
+    return data;
+  }
+
+  async function setup(topic=topicSelect.value) {
+    clear();
+    const current=version;
+    message('Carregando treino…');
+    try {
+      const {topics,progress}=await send();
+      if(current!==version) return;
+      topicSelect.replaceChildren(...topics.map(name=>new Option(name,name)));
+      if(topics.includes(topic)) topicSelect.value=topic;
+      showTotals(progress);
+      form.hidden=false;
+      message();
+      if(view==='training') topicSelect.focus();
+    } catch(error) {
+      if(current!==version) return;
+      message(error.status ? error.message : 'Não foi possível carregar o treino.',()=>setup(topic));
+    }
+  }
+
+  function showTotals({attempts,hits,questions}) {
+    $('training-total').textContent=attempts
+      ? attempts+(attempts===1 ? ' treino concluído' : ' treinos concluídos')+' · '+hits+' de '+questions+' acertos'
+      : 'Seus treinos concluídos aparecerão aqui.';
+  }
+
+  function showQuestion(question) {
+    const {index,prompt,options}=question;
+    $('training-progress').textContent='Questão '+(index+1)+' de '+run.total;
     $('training-question').textContent=prompt;
     $('training-feedback').textContent='';
     delete $('training-feedback').dataset.verdict;
-    $('training-next').hidden=true;
-    const buttons=shuffle([correct,...distractors]).map((option,index)=>{
+    next.hidden=true;
+    const buttons=options.map((option,choice)=>{
       const button=make('button',undefined,'choice');
       button.type='button';
-      button.append(make('span','ABCD'[index]),document.createTextNode(option));
-      button.addEventListener('click',()=>{
-        if(answered) return;
-        answered=true;
-        const hit=option===correct;
-        if(!hit) missed.push({prompt,correct,answer:option,explanation});
-        buttons.forEach(choice=>choice.disabled=true);
-        button.classList.add('selected');
-        if(!hit) button.classList.add('wrong');
-        buttons.find(choice=>choice.lastChild.textContent===correct).classList.add('correct');
-        $('training-feedback').textContent=(hit ? 'Correta. ' : 'Incorreta. Resposta correta: '+correct+'. ')+explanation;
-        $('training-feedback').dataset.verdict=hit ? 'correct' : 'incorrect';
-        $('training-next').textContent=round+1===questions.length ? 'Ver resultado' : 'Próxima questão';
-        $('training-next').hidden=false;
-        $('training-next').focus({preventScroll:true});
-      });
+      button.append(make('span','ABCD'[choice]),document.createTextNode(option));
+      button.addEventListener('click',()=>answer(choice));
       return button;
     });
+
+    async function answer(choice) {
+      const current=version;
+      buttons.forEach(button=>button.disabled=true);
+      message('Conferindo resposta…');
+      try {
+        const data=await send('/answer',{id:run.id,index,choice});
+        if(current!==version) return;
+        message();
+        const correct=options[data.correct];
+        const hit=choice===data.correct;
+        if(!hit) run.missed.push({prompt,correct,answer:options[choice],explanation:data.explanation});
+        buttons[choice].classList.add('selected');
+        if(!hit) buttons[choice].classList.add('wrong');
+        buttons[data.correct].classList.add('correct');
+        $('training-feedback').textContent=(hit ? 'Correta. ' : 'Incorreta. Resposta correta: '+correct+'. ')+data.explanation;
+        $('training-feedback').dataset.verdict=hit ? 'correct' : 'incorrect';
+        next.textContent=data.next ? 'Próxima questão' : 'Ver resultado';
+        next.onclick=()=>data.next ? showQuestion(data.next) : showResult(data.score);
+        next.hidden=false;
+        if(view==='training') next.focus({preventScroll:true});
+      } catch(error) {
+        if(current!==version) return;
+        const retryAnswer=error.status && error.status<500 ? undefined : ()=>answer(choice);
+        message(error.status ? error.message : 'Não foi possível confirmar a resposta.',retryAnswer);
+        if(retryAnswer && view==='training') retry.focus();
+      }
+    }
+
     $('training-answers').replaceChildren(...buttons);
-    $('training-question').focus({preventScroll:true});
+    if(view==='training') $('training-question').focus({preventScroll:true});
   }
 
-  $('training-form').addEventListener('submit',event=>{
+  form.addEventListener('submit',async event=>{
     event.preventDefault();
-    questions=shuffle(trainingBank[$('training-topic').value][Number($('training-difficulty').value)]);
-    missed=[];
-    round=0;
-    $('training-form').hidden=true;
-    $('training-round').hidden=false;
-    $('training-reset').hidden=false;
-    showQuestion();
-  });
-  $('training-next').addEventListener('click',()=>{
-    if(!answered) return;
-    round++;
-    if(round<questions.length) {
-      showQuestion();
-      return;
+    const payload={topic:topicSelect.value,difficulty:Number(difficultySelect.value)};
+    const current=++version;
+    form.hidden=true;
+    message('Preparando treino…');
+    try {
+      const data=await send('/start',payload);
+      if(current!==version) return;
+      message();
+      run={id:data.id,total:data.total,missed:[]};
+      $('training-round').hidden=false;
+      $('training-reset').hidden=false;
+      showQuestion(data.question);
+    } catch(error) {
+      if(current!==version) return;
+      form.hidden=false;
+      message(error.status ? error.message : 'Não foi possível começar o treino. Tente novamente.');
     }
+  });
+
+  async function showResult(score) {
+    const current=version;
     $('training-round').hidden=true;
     $('training-result').hidden=false;
-    $('training-score').textContent=(questions.length-missed.length)+' de '+questions.length+' acertos';
+    $('training-score').textContent=score+' de '+run.total+' acertos';
     $('training-review').open=false;
-    $('training-review').hidden=!missed.length;
-    $('training-mistakes').replaceChildren(...missed.map(({prompt,correct,answer,explanation})=>{
+    $('training-review').hidden=!run.missed.length;
+    $('training-mistakes').replaceChildren(...run.missed.map(({prompt,correct,answer,explanation})=>{
       const item=make('li');
       item.append(make('strong',prompt),make('span','Sua resposta · '+answer),
         make('span','Correta · '+correct),make('p',explanation));
       return item;
     }));
     $('training-score').focus({preventScroll:true});
-  });
-  $('training-reset').addEventListener('click',()=>{
-    setup();
-    $('training-topic').focus();
-  });
-  function open(topic) {
-    if(Object.hasOwn(trainingBank,topic)) $('training-topic').value=topic;
-    setup();
-    setView('training');
-    $('training-topic').focus();
+    try {
+      const {progress}=await send();
+      if(current===version) showTotals(progress);
+    } catch {
+      if(current===version) $('training-total').textContent='';
+    }
   }
+
+  function open(topic) {
+    setView('training');
+    setup(topic);
+  }
+
+  retry.addEventListener('click',()=>retryAction?.());
+  $('training-reset').addEventListener('click',()=>setup());
   $('training-open').addEventListener('click',()=>open());
   $('training-back').addEventListener('click',()=>{
     setView('arena');
     $('training-open').focus();
   });
-  return {open};
+  return {open,clear};
 })();

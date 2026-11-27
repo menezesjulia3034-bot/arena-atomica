@@ -650,6 +650,7 @@ async function request(action,payload) {
         if($('history-detail').open) $('history-detail').close();
         if($('instructions').open) $('instructions').close();
         historyLoad?.abort();
+        practice.clear();
         $('history-list').replaceChildren();
         $('history-topics').replaceChildren();
         $('history-filter').value='';
