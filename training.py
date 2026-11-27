@@ -7,6 +7,7 @@ from pathlib import Path
 
 BANK = json.loads(Path(__file__).with_name("training.json").read_text(encoding="utf-8"))
 RNG = secrets.SystemRandom()
+REVIEW_TOPIC = "Revisão de erros"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS training_attempts (
     id TEXT PRIMARY KEY,
@@ -63,18 +64,36 @@ class Training:
             """, (account,)).fetchall()
         return {"topics": list(BANK), "progress": totals, "recent": [dict(row) for row in recent]}
 
-    def result(self, account, attempt):
+    def completed_attempt(self, account, attempt):
         with closing(self.connect()) as db:
-            row = db.execute("""
-                SELECT questions, answers, hits FROM training_attempts
+            return db.execute("""
+                SELECT questions, answers, hits, difficulty FROM training_attempts
                 WHERE id=? AND account=? AND finished IS NOT NULL
             """, (attempt, account)).fetchone()
+
+    def result(self, account, attempt):
+        row = self.completed_attempt(account, attempt)
         if row is None:
             return 404, {"error": "Resultado de treino indisponível."}
         return 200, completed_result(json.loads(row["questions"]), json.loads(row["answers"]), row["hits"])
 
+    def start_review(self, account, attempt):
+        if not isinstance(attempt, str) or not attempt:
+            return 400, {"error": "Escolha um resultado para revisar."}
+        row = self.completed_attempt(account, attempt)
+        if row is None:
+            return 404, {"error": "Resultado de treino indisponível."}
+        questions = json.loads(row["questions"])
+        answers = json.loads(row["answers"])
+        missed = [question for question, choice in zip(questions, answers) if question[2] != choice]
+        if not missed:
+            return 400, {"error": "Este treino não tem erros para refazer."}
+        return self.create_attempt(account, REVIEW_TOPIC, row["difficulty"], missed)
+
     def start(self, account, payload):
         mode = payload.get("mode", "practice")
+        if mode == "review":
+            return self.start_review(account, payload.get("source"))
         topic, difficulty = payload.get("topic"), payload.get("difficulty")
         if type(difficulty) is not int or not 0 <= difficulty < 3:
             return 400, {"error": "Escolha uma dificuldade válida."}
@@ -86,11 +105,17 @@ class Training:
         else:
             return 400, {"error": "Escolha um modo e um assunto válidos."}
 
+        questions = [(prompt, [correct, *distractors], 0, explanation)
+                     for prompt, correct, distractors, explanation in bank]
+        return self.create_attempt(account, topic, difficulty, questions)
+
+    def create_attempt(self, account, topic, difficulty, source):
         questions = []
-        for prompt, correct, distractors, explanation in bank:
-            options = [correct, *distractors]
+        for prompt, options, correct, explanation in source:
+            answer = options[correct]
+            options = list(options)
             RNG.shuffle(options)
-            questions.append((prompt, options, options.index(correct), explanation))
+            questions.append((prompt, options, options.index(answer), explanation))
         RNG.shuffle(questions)
         attempt = secrets.token_urlsafe(18)
         with closing(self.connect()) as db, db:

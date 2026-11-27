@@ -219,6 +219,46 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(overview["recent"][0]["difficulty"], 2)
         self.assertEqual(json.loads(self.request("GET", base, Cookie=other)[2])["recent"], [])
 
+    def test_review_replays_only_mistakes_from_owned_completed_attempt(self):
+        base = "/api/training"
+        cookie = self.session("marie@example.com")
+        other = self.session("other@example.com", "Rosa")
+
+        def post(action, payload, session=cookie, expected=200):
+            status, _, body = self.post(base + action, payload, Cookie=session)
+            self.assertEqual(status, expected)
+            return json.loads(body)
+
+        original = post("/start", {"topic": "Ácidos e bases", "difficulty": 0})
+        payload = {"mode": "review", "source": original["id"]}
+        post("/start", payload, expected=404)
+        question = original["question"]
+        missed = question["prompt"]
+        correct = {"Qual íon está associado a uma solução aquosa ácida?": "H₃O⁺",
+                   "Uma solução tem pH 10 a 25 °C. Como ela é classificada?": "Básica"}
+        choice = next(index for index, text in enumerate(question["options"]) if text != correct[missed])
+        first = post("/answer", {"id": original["id"], "index": 0, "choice": choice})
+        question = first["next"]
+        choice = question["options"].index(correct[question["prompt"]])
+        original_result = post("/answer", {"id": original["id"], "index": 1, "choice": choice})
+        self.assertEqual(original_result["score"], 1)
+
+        post("/start", payload, other, expected=404)
+        post("/start", {"mode": "review", "source": []}, expected=400)
+        review = post("/start", payload)
+        self.assertEqual(review["total"], 1)
+        question = review["question"]
+        self.assertEqual(question["prompt"], missed)
+        choice = question["options"].index(correct[missed])
+        result = post("/answer", {"id": review["id"], "index": 0, "choice": choice})
+        self.assertEqual((result["score"], result["mistakes"]), (1, []))
+        post("/start", dict(payload, source=review["id"]), expected=400)
+        overview = json.loads(self.request("GET", base, Cookie=cookie)[2])
+        self.assertEqual(overview["progress"], {"attempts": 2, "hits": 2, "questions": 3})
+        self.assertEqual(overview["recent"][0]["topic"], "Revisão de erros")
+        saved = json.loads(self.request("GET", base + "/results/" + original["id"], Cookie=cookie)[2])
+        self.assertEqual(saved["mistakes"], original_result["mistakes"])
+
     def test_study_lessons_are_public_and_completion_is_private(self):
         path = "/api/study"
         topic = "Ácidos e bases"

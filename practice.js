@@ -8,6 +8,7 @@ const practice = (() => {
   const status=$('training-status');
   const retry=$('training-retry');
   const next=$('training-next');
+  const redo=$('training-redo');
   let run, version=0, retryAction;
 
   difficultySelect.append(...difficulties.map((level,index)=>new Option(level,String(index))));
@@ -105,7 +106,7 @@ const practice = (() => {
       if(current!==version) return;
       form.hidden=$('training-history').hidden=true;
       message();
-      showResult(result);
+      showResult(result,id);
     } catch(error) {
       if(current!==version) return;
       message(error.status ? error.message : 'Não foi possível carregar o resultado.',()=>openResult(id,button));
@@ -150,7 +151,7 @@ const practice = (() => {
           $('training-feedback').textContent='Resposta registrada.';
         }
         next.textContent=data.next ? 'Próxima questão' : 'Ver resultado';
-        next.onclick=()=>data.next ? showQuestion(data.next) : showResult(data);
+        next.onclick=()=>data.next ? showQuestion(data.next) : showResult(data,run.id);
         next.hidden=false;
         if(view==='training') next.focus({preventScroll:true});
       } catch(error) {
@@ -165,12 +166,11 @@ const practice = (() => {
     if(view==='training') $('training-question').focus({preventScroll:true});
   }
 
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();
-    const payload={mode:modeSelect.value,topic:topicSelect.value,difficulty:Number(difficultySelect.value)};
+  async function startAttempt(payload) {
     const current=++version;
-    form.hidden=$('training-history').hidden=true;
-    message('Preparando treino…');
+    const reviewing=payload.mode==='review';
+    form.hidden=$('training-history').hidden=$('training-result').hidden=true;
+    message(reviewing ? 'Preparando revisão…' : 'Preparando treino…');
     try {
       const data=await send('/start',payload);
       if(current!==version) return;
@@ -181,20 +181,31 @@ const practice = (() => {
       showQuestion(data.question);
     } catch(error) {
       if(current!==version) return;
-      form.hidden=false;
-      $('training-history').hidden=!$('training-history-list').childElementCount;
+      if(reviewing) {
+        $('training-result').hidden=false;
+        if(view==='training') redo.focus();
+      } else {
+        form.hidden=false;
+        $('training-history').hidden=!$('training-history-list').childElementCount;
+      }
       message(error.status ? error.message : 'Não foi possível começar o treino. Tente novamente.');
     }
+  }
+
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    startAttempt({mode:modeSelect.value,topic:topicSelect.value,difficulty:Number(difficultySelect.value)});
   });
 
-  async function showResult({score,total,mistakes}) {
+  async function showResult({score,total,mistakes},id) {
     const current=version;
     $('training-round').hidden=true;
     $('training-result').hidden=false;
     $('training-reset').hidden=false;
     $('training-score').textContent=score+' de '+total+' acertos';
     $('training-review').open=false;
-    $('training-review').hidden=!mistakes.length;
+    $('training-review').hidden=redo.hidden=!mistakes.length;
+    redo.onclick=()=>startAttempt({mode:'review',source:id});
     $('training-mistakes').replaceChildren(...mistakes.map(({prompt,correct,answer,explanation})=>{
       const item=make('li');
       item.append(make('strong',prompt),make('span','Sua resposta · '+answer),
