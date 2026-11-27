@@ -28,7 +28,7 @@ Abra `http://localhost:8000`. Para testar um duelo local, use duas contas em per
 
 ## Ranking de duelos
 
-Entre na conta e abra **Ranking**. A classificação considera os duelos concluídos entre contas. Selecione **Geral**, **Últimos 7 dias** ou **Últimos 30 dias**. Pontos e desempates usam os duelos do período selecionado. Vitória vale 3 pontos, empate vale 1 e derrota vale 0. Os desempates usam, em ordem, os pontos em confrontos diretos entre os empatados na pontuação geral, os acertos em questões difíceis e as vitórias após ficar pelo menos 25 PV atrás. Se a igualdade persistir, os jogadores dividem a posição. A lista mostra até 50 jogadores e informa a sua posição quando ela fica fora da lista.
+Entre na conta e abra **Ranking**. A classificação considera os duelos concluídos entre contas. Selecione **Geral**, **Últimos 7 dias** ou **Últimos 30 dias**. Pontos e desempates usam os duelos do período selecionado. Vitória vale 3 pontos, empate vale 1 e derrota vale 0. Os desempates usam, em ordem, os pontos em confrontos diretos entre os empatados na pontuação geral, os acertos em questões difíceis e as vitórias após ficar pelo menos 25 PV atrás. Se a igualdade persistir, os jogadores dividem a posição. A lista mostra até 50 jogadores. Busque por parte do nome para localizar alguém sem alterar a posição original. Sua posição aparece separadamente quando fica fora dos resultados.
 
 ## Contas e dados antigos
 

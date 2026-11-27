@@ -4,6 +4,7 @@ import hmac
 import re
 import secrets
 from contextlib import closing
+from unicodedata import category, normalize
 
 SESSION_SECONDS = 30 * 24 * 60 * 60
 RESET_SECONDS = 30 * 60
@@ -62,6 +63,10 @@ def credentials(data):
     if email and utf8_length(password, 256):
         return email, password
     return None
+
+
+def search_name(value):
+    return "".join(char for char in normalize("NFD", (value or "").casefold()) if category(char) != "Mn")
 
 
 def valid_display_name(name):

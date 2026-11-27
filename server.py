@@ -12,14 +12,13 @@ import time
 from threading import BoundedSemaphore, Lock, Thread
 from email.message import EmailMessage
 
-from accounts import Accounts, SESSION_SECONDS, normalized_email, utf8_length, valid_display_name
+from accounts import Accounts, SESSION_SECONDS, normalized_email, search_name, utf8_length, valid_display_name
 from ranking import leaderboard
 from training import BANK as TRAINING_BANK, HISTORY_PAGE_SIZE, Training
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from unicodedata import category, normalize
 
 ROOT = Path(__file__).resolve().parent
 QUESTIONS = json.loads((ROOT / "questions.json").read_text(encoding="utf-8"))
@@ -42,10 +41,6 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/game.js": ("game.js", "text/javascript"), "/arena.js": ("arena.js", "text/javascript"),
           "/practice.js": ("practice.js", "text/javascript"),
           "/study.js": ("study.js", "text/javascript")}
-
-
-def search_name(value):
-    return "".join(char for char in normalize("NFD", (value or "").casefold()) if category(char) != "Mn")
 
 
 def history_timestamp(query, key):
@@ -582,12 +577,15 @@ class Handler(BaseHTTPRequestHandler):
                 query = parse_qs(self.path.partition("?")[2], max_num_fields=10)
                 period = query.get("period", ["all"])[0]
                 days = {"all": None, "7": 7, "30": 30}[period]
+                name = query.get("name", [""])[0].strip()
+                if len(name) > 48 or (name and not name.isprintable()):
+                    raise ValueError
             except (KeyError, ValueError):
-                self.json(400, {"error": "Período inválido."})
+                self.json(400, {"error": "Período ou nome inválido."})
                 return
             since = None if days is None else time.time() - days * 86400
             with closing(self.server.game.connect()) as db:
-                ranking = leaderboard(db, account["player"], len(QUESTIONS), since)
+                ranking = leaderboard(db, account["player"], len(QUESTIONS), since, name)
             self.json(200, ranking)
         elif route == "/api/dashboard":
             account = self.account()

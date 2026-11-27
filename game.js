@@ -92,6 +92,17 @@ $('dashboard-training-history').addEventListener('click',()=>practice.openHistor
 $('dashboard-study').addEventListener('click',()=>study.resume());
 $('ranking-tab').addEventListener('click',()=>setView('ranking'));
 $('ranking-retry').addEventListener('click',loadRanking);
+$('ranking-search').addEventListener('submit',event=>{
+  event.preventDefault();
+  rankingName=$('ranking-player').value.trim();
+  $('ranking-clear-search').hidden=!rankingName;
+  loadRanking();
+});
+$('ranking-clear-search').addEventListener('click',()=>{
+  clearRankingSearch();
+  loadRanking();
+  $('ranking-player').focus();
+});
 $('ranking-period').addEventListener('change',loadRanking);
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));
@@ -103,7 +114,12 @@ $('profile-tab').addEventListener('click',()=>{
 });
 $('profile-retry').addEventListener('click',loadProfile);
 
-let rankingLoad;
+let rankingLoad, rankingName='';
+
+function clearRankingSearch() {
+  rankingName=$('ranking-player').value='';
+  $('ranking-clear-search').hidden=true;
+}
 async function loadRanking() {
   if(!state?.authenticated) return;
   rankingLoad?.abort();
@@ -118,7 +134,7 @@ async function loadRanking() {
   $('ranking-own').hidden=true;
   $('ranking-retry').hidden=true;
   try {
-    const query=new URLSearchParams({period:$('ranking-period').value});
+    const query=new URLSearchParams({period:$('ranking-period').value,name:rankingName});
     const response=await fetch('/api/ranking?'+query,{
       signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
     });
@@ -128,7 +144,7 @@ async function loadRanking() {
       return;
     }
     if(!response.ok) throw new Error('Ranking indisponível');
-    const {entries,own}=await response.json();
+    const {entries,own,hasMore}=await response.json();
     if(!current()) return;
     list.replaceChildren(...entries.map(entry=>{
       const row=make('li');
@@ -139,7 +155,11 @@ async function loadRanking() {
       row.append(player,make('strong',entry.points+' pts'));
       return row;
     }));
-    status.textContent=entries.length ? '' : 'Nenhum duelo concluído neste período.';
+    if(!entries.length) {
+      status.textContent=rankingName ? 'Nenhum jogador encontrado neste período.' : 'Nenhum duelo concluído neste período.';
+    } else {
+      status.textContent=hasMore ? 'Mostrando os primeiros 50 resultados. Use a busca para encontrar um jogador.' : '';
+    }
     $('ranking-own').hidden=!own;
     $('ranking-own-summary').textContent=own ? own.position+'º · '+own.points+' pontos' : '';
   } catch {
@@ -799,6 +819,7 @@ async function request(action,payload) {
         rankingLoad?.abort();
         $('ranking-list').replaceChildren();
         $('ranking-period').value='all';
+        clearRankingSearch();
         $('ranking-own').hidden=true;
         practice.clear();
         study.clear();

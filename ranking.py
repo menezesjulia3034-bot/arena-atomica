@@ -3,6 +3,8 @@
 import json
 from collections import Counter, defaultdict
 
+from accounts import search_name
+
 
 COMEBACK_THRESHOLD = 25
 
@@ -27,7 +29,7 @@ def comeback(rounds, winner):
     return False
 
 
-def leaderboard(db, viewer, hard_level, since=None):
+def leaderboard(db, viewer, hard_level, since=None, query_name=""):
     matches = db.execute("""
         SELECT m.first, m.second, m.data, first_player.name AS first_name, second_player.name AS second_name
         FROM matches AS m
@@ -70,7 +72,8 @@ def leaderboard(db, viewer, hard_level, since=None):
     ordered = sorted(players.items(), key=lambda item: (
         tuple(-value for value in score(item[1])), item[1]["name"].casefold(), item[0]
     ))
-    entries, own = [], None
+    needle = search_name(query_name)
+    entries, own, has_more = [], None, False
     last_score = None
     for index, (token, player) in enumerate(ordered, 1):
         current_score = score(player)
@@ -78,8 +81,11 @@ def leaderboard(db, viewer, hard_level, since=None):
             position = index
             last_score = current_score
         result = {**player, "position": position, "you": token == viewer}
-        if index <= 50:
+        matches_name = not needle or needle in search_name(player["name"])
+        if matches_name and len(entries) < 50:
             entries.append(result)
-        elif result["you"]:
-            own = result
-    return {"entries": entries, "own": own}
+        else:
+            has_more |= matches_name
+            if result["you"]:
+                own = result
+    return {"entries": entries, "own": own, "hasMore": has_more}

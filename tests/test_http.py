@@ -150,7 +150,8 @@ class HttpTest(unittest.TestCase):
         for name in ("Rosa", "Davi", "Ana"):
             self.session(name.lower() + "@example.com", name)
         self.assertEqual(self.request("GET", path)[0], 401)
-        self.assertEqual(self.request("GET", path+"?period=365", Cookie=cookie)[0], 400)
+        self.assertEqual(self.request("GET", path + "?period=365", Cookie=cookie)[0], 400)
+        self.assertEqual(self.request("GET", path + "?name=" + "a" * 49, Cookie=cookie)[0], 400)
         with closing(self.app.game.connect()) as db:
             players = {row["name"]: row["player"] for row in db.execute(
                 "SELECT name, player FROM accounts JOIN players ON player=token"
@@ -177,6 +178,10 @@ class HttpTest(unittest.TestCase):
             self.assertEqual([(row["name"], row["position"], row["points"], row["direct"]) for row in first],
                              [("Rosa", 1, 3, 3), ("Marie", 2, 3, 3), ("Davi", 3, 3, 0), ("Ana", 4, 0, 0)])
             self.assertTrue(first[1]["you"])
+            self.assertEqual(ranking("?name=DAVI"), [first[2]])
+            own = json.loads(self.request("GET", path + "?name=ROSA", Cookie=cookie)[2])["own"]
+            self.assertEqual(own, first[1])
+            self.assertEqual(ranking("?name=%25"), [])
 
             db.execute("DELETE FROM matches")
             comeback = [
@@ -201,6 +206,19 @@ class HttpTest(unittest.TestCase):
             self.assertEqual([(row["name"], row["points"]) for row in month],
                              [("Davi", 4), ("Rosa", 1), ("Ana", 0)])
             self.assertEqual(len(ranking()), 4)
+            for index in range(51):
+                token = f"player-{index:02}"
+                display = "Zélia" if index == 50 else f"Jogador {index:02}"
+                db.execute("INSERT INTO players VALUES (?, ?, 'curie', 0, NULL)", (token, display))
+                db.execute("INSERT INTO accounts VALUES (?, ?, ?, X'00', X'00', 0)",
+                           (token, token, token + "@example.com"))
+                db.execute("INSERT INTO matches VALUES (?, ?, ?, ?, 1)",
+                           (token, players["Davi"], token, json.dumps({"winner": 0, "log": []})))
+            capped = json.loads(self.request("GET", path, Cookie=cookie)[2])
+            self.assertTrue(capped["hasMore"])
+            self.assertFalse(any(row["name"] == "Zélia" for row in capped["entries"]))
+            result = ranking("?name=ZELIA")
+            self.assertEqual([(row["name"], row["position"]) for row in result], [("Zélia", 4)])
 
 
     def test_training_scores_on_server_and_persists_once_per_account(self):

@@ -180,7 +180,7 @@
   </section>
   <section class="panel history" id="ranking-view" hidden aria-labelledby="ranking-title">
     <h2 id="ranking-title">Ranking de duelos</h2>
-    <div class="training-filters">
+    <form id="ranking-search" class="training-filters">
       <label>Período
         <select id="ranking-period">
           <option value="all">Geral</option>
@@ -188,7 +188,12 @@
           <option value="30">Últimos 30 dias</option>
         </select>
       </label>
-    </div>
+      <label>Jogador <input id="ranking-player" type="search" maxlength="48" autocomplete="off"></label>
+      <div class="study-actions">
+        <button type="submit" class="link-button">Buscar</button>
+        <button id="ranking-clear-search" type="button" class="link-button" hidden>Limpar busca</button>
+      </div>
+    </form>
     <p class="panel-note">Vitória vale 3 pontos. Empate vale 1. Derrota vale 0.</p>
     <details>
       <summary>Critérios de desempate</summary>
