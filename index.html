@@ -204,6 +204,13 @@
     <p id="training-total" class="panel-note"></p>
     <p id="training-status" class="panel-note" role="status"></p>
     <button id="training-retry" class="link-button" type="button" hidden>Tentar novamente</button>
+    <div id="training-pending" hidden>
+      <p id="training-pending-summary" class="panel-note"></p>
+      <div class="study-actions">
+        <button id="training-resume" class="primary" type="button">Retomar atividade</button>
+        <button id="training-new" class="link-button" type="button">Escolher outro treino</button>
+      </div>
+    </div>
     <form id="training-form" hidden>
       <div class="training-filters">
         <label>Modo
@@ -216,6 +223,7 @@
         <label>Dificuldade <select id="training-difficulty"></select></label>
       </div>
       <p id="training-exam-note" class="panel-note" hidden>Uma questão de cada assunto. Veja o resultado e revise os erros ao final.</p>
+      <p id="training-replace-note" class="panel-note" hidden>Começar outra atividade substitui a tentativa em andamento.</p>
       <button id="training-start" class="primary" type="submit">Começar treino</button>
     </form>
     <section id="training-round" hidden aria-labelledby="training-question">

@@ -9,6 +9,8 @@ const practice = (() => {
   const retry=$('training-retry');
   const next=$('training-next');
   const redo=$('training-redo');
+  const pending=$('training-pending');
+  const resume=$('training-resume');
   let run, version=0, retryAction;
 
   difficultySelect.append(...difficulties.map((level,index)=>new Option(level,String(index))));
@@ -29,7 +31,10 @@ const practice = (() => {
   function clear() {
     version++;
     run=null;
-    form.hidden=true;
+    form.hidden=pending.hidden=true;
+    resume.disabled=false;
+    resume.onclick=null;
+    $('training-replace-note').hidden=true;
     $('training-round').hidden=true;
     $('training-result').hidden=true;
     $('training-history').hidden=true;
@@ -58,16 +63,25 @@ const practice = (() => {
     const current=version;
     message('Carregando treino…');
     try {
-      const {topics,progress,recent}=await send();
+      const {topics,progress,recent,active}=await send();
       if(current!==version) return;
       topicSelect.replaceChildren(...topics.map(name=>new Option(name,name)));
       if(topics.includes(topic)) topicSelect.value=topic;
       showTotals(progress);
       renderHistory(recent);
       renderMode();
-      form.hidden=false;
+      if(active) {
+        $('training-pending-summary').textContent=(active.topic || 'Simulado')+' · '+difficulties[active.difficulty]+
+          ' · Questão '+(active.question.index+1)+' de '+active.total;
+        pending.hidden=false;
+        resume.onclick=()=>resumeAttempt(active.id);
+        $('training-replace-note').hidden=false;
+      } else {
+        form.hidden=false;
+      }
       message();
-      if(view==='training') (topicSelect.disabled ? modeSelect : topicSelect).focus();
+      if(view==='training' && active) resume.focus();
+      else if(view==='training') (topicSelect.disabled ? modeSelect : topicSelect).focus();
     } catch(error) {
       if(current!==version) return;
       message(error.status ? error.message : 'Não foi possível carregar o treino.',()=>setup(topic));
@@ -104,7 +118,7 @@ const practice = (() => {
     try {
       const result=await send('/results/'+encodeURIComponent(id));
       if(current!==version) return;
-      form.hidden=$('training-history').hidden=true;
+      form.hidden=pending.hidden=$('training-history').hidden=true;
       message();
       showResult(result,id);
     } catch(error) {
@@ -166,19 +180,44 @@ const practice = (() => {
     if(view==='training') $('training-question').focus({preventScroll:true});
   }
 
+  function beginAttempt(data) {
+    form.hidden=pending.hidden=$('training-history').hidden=$('training-result').hidden=true;
+    message();
+    run={id:data.id,total:data.total};
+    $('training-round').hidden=false;
+    $('training-reset').hidden=false;
+    showQuestion(data.question);
+  }
+
+  async function resumeAttempt(id) {
+    const current=++version;
+    resume.disabled=true;
+    message('Carregando atividade…');
+    try {
+      const {active}=await send();
+      if(current!==version) return;
+      if(active?.id===id) {
+        beginAttempt(active);
+      } else {
+        await setup();
+      }
+    } catch(error) {
+      if(current!==version) return;
+      message(error.status ? error.message : 'Não foi possível retomar a atividade.',()=>resumeAttempt(id));
+    } finally {
+      if(current===version) resume.disabled=false;
+    }
+  }
+
   async function startAttempt(payload) {
     const current=++version;
     const reviewing=payload.mode==='review';
-    form.hidden=$('training-history').hidden=$('training-result').hidden=true;
+    form.hidden=pending.hidden=$('training-history').hidden=$('training-result').hidden=true;
     message(reviewing ? 'Preparando revisão…' : 'Preparando treino…');
     try {
       const data=await send('/start',payload);
       if(current!==version) return;
-      message();
-      run={id:data.id,total:data.total};
-      $('training-round').hidden=false;
-      $('training-reset').hidden=false;
-      showQuestion(data.question);
+      beginAttempt(data);
     } catch(error) {
       if(current!==version) return;
       if(reviewing) {
@@ -227,6 +266,13 @@ const practice = (() => {
     setup(topic);
   }
 
+  $('training-new').addEventListener('click',()=>{
+    version++;
+    pending.hidden=true;
+    form.hidden=false;
+    message();
+    modeSelect.focus();
+  });
   modeSelect.addEventListener('change',renderMode);
   retry.addEventListener('click',()=>retryAction?.());
   $('training-reset').addEventListener('click',()=>setup());

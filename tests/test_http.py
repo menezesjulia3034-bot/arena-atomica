@@ -164,15 +164,21 @@ class HttpTest(unittest.TestCase):
         post("/answer", dict(payload, choice=1), expected=409)
         self.assertEqual(progress(cookie), {"attempts": 0, "hits": 0, "questions": 0})
 
+        _, headers, _ = self.post("/api/auth/login", {"email": "marie@example.com", "password": self.password})
+        second = headers["Set-Cookie"].split(";")[0]
+        self.app.game = server.Game(self.app.game.path)
+        active = json.loads(self.request("GET", path, Cookie=second)[2])["active"]
+        self.assertEqual(active["id"], attempt["id"])
+        self.assertEqual(active["question"], first["next"])
+        self.assertIsNone(json.loads(self.request("GET", path, Cookie=other)[2])["active"])
+
         payload = dict(payload, index=1, choice=1, score=100)
-        final = post("/answer", payload)
+        final = post("/answer", payload, second)
         hits = int(first["correct"] == 0) + int(final["correct"] == 1)
         self.assertEqual(final["score"], hits)
         self.assertIsNone(final["next"])
         self.assertEqual(final, post("/answer", payload))
-        _, headers, _ = self.post("/api/auth/login", {"email": "marie@example.com", "password": self.password})
-        second = headers["Set-Cookie"].split(";")[0]
-        self.app.game = server.Game(self.app.game.path)
+        self.assertIsNone(json.loads(self.request("GET", path, Cookie=second)[2])["active"])
         self.assertEqual(progress(second), {"attempts": 1, "hits": hits, "questions": 2})
         self.assertEqual(progress(other), {"attempts": 0, "hits": 0, "questions": 0})
         dashboard = "/api/dashboard"

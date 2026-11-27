@@ -62,7 +62,15 @@ class Training:
                 FROM training_attempts WHERE account=? AND finished IS NOT NULL
                 ORDER BY finished DESC, id DESC LIMIT 10
             """, (account,)).fetchall()
-        return {"topics": list(BANK), "progress": totals, "recent": [dict(row) for row in recent]}
+            active = db.execute("""
+                SELECT id, topic, difficulty, total, questions, answers
+                FROM training_attempts WHERE account=? AND finished IS NULL
+            """, (account,)).fetchone()
+        pending = None
+        if active is not None:
+            pending = {key: active[key] for key in ("id", "topic", "difficulty", "total")}
+            pending["question"] = public_question(json.loads(active["questions"]), len(json.loads(active["answers"])))
+        return {"topics": list(BANK), "progress": totals, "recent": [dict(row) for row in recent], "active": pending}
 
     def completed_attempt(self, account, attempt):
         with closing(self.connect()) as db:
