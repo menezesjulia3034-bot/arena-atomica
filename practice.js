@@ -2,6 +2,7 @@
 
 const practice = (() => {
   const form=$('training-form');
+  const modeSelect=$('training-mode');
   const topicSelect=$('training-topic');
   const difficultySelect=$('training-difficulty');
   const status=$('training-status');
@@ -10,6 +11,13 @@ const practice = (() => {
   let run, version=0, retryAction;
 
   difficultySelect.append(...difficulties.map((level,index)=>new Option(level,String(index))));
+
+  function renderMode() {
+    const exam=modeSelect.value==='exam';
+    topicSelect.disabled=$('training-topic-field').hidden=exam;
+    $('training-exam-note').hidden=!exam;
+    $('training-start').textContent=exam ? 'Começar simulado' : 'Começar treino';
+  }
 
   function message(text='', action) {
     status.textContent=text;
@@ -23,6 +31,8 @@ const practice = (() => {
     form.hidden=true;
     $('training-round').hidden=true;
     $('training-result').hidden=true;
+    $('training-history').hidden=true;
+    $('training-history-list').replaceChildren();
     $('training-reset').hidden=true;
     $('training-total').textContent='';
     $('training-mistakes').replaceChildren();
@@ -47,14 +57,16 @@ const practice = (() => {
     const current=version;
     message('Carregando treino…');
     try {
-      const {topics,progress}=await send();
+      const {topics,progress,recent}=await send();
       if(current!==version) return;
       topicSelect.replaceChildren(...topics.map(name=>new Option(name,name)));
       if(topics.includes(topic)) topicSelect.value=topic;
       showTotals(progress);
+      renderHistory(recent);
+      renderMode();
       form.hidden=false;
       message();
-      if(view==='training') topicSelect.focus();
+      if(view==='training') (topicSelect.disabled ? modeSelect : topicSelect).focus();
     } catch(error) {
       if(current!==version) return;
       message(error.status ? error.message : 'Não foi possível carregar o treino.',()=>setup(topic));
@@ -65,6 +77,41 @@ const practice = (() => {
     $('training-total').textContent=attempts
       ? attempts+(attempts===1 ? ' treino concluído' : ' treinos concluídos')+' · '+hits+' de '+questions+' acertos'
       : 'Seus treinos concluídos aparecerão aqui.';
+  }
+
+  function renderHistory(recent) {
+    $('training-history').hidden=!recent.length;
+    $('training-history-list').replaceChildren(...recent.map(item=>{
+      const name=item.topic || 'Simulado';
+      const date=new Date(item.finished*1000).toLocaleDateString('pt-BR');
+      const info=make('span',name+' · '+difficulties[item.difficulty]);
+      info.append(make('small',item.hits+' de '+item.total+' acertos · '+date));
+      const button=make('button','Ver resultado','link-button');
+      button.type='button';
+      button.setAttribute('aria-label','Ver resultado de '+name+' em '+date);
+      button.addEventListener('click',()=>openResult(item.id,button));
+      const row=make('li');
+      row.append(info,button);
+      return row;
+    }));
+  }
+
+  async function openResult(id,button) {
+    const current=++version;
+    button.disabled=true;
+    message('Carregando resultado…');
+    try {
+      const result=await send('/results/'+encodeURIComponent(id));
+      if(current!==version) return;
+      form.hidden=$('training-history').hidden=true;
+      message();
+      showResult(result);
+    } catch(error) {
+      if(current!==version) return;
+      message(error.status ? error.message : 'Não foi possível carregar o resultado.',()=>openResult(id,button));
+    } finally {
+      button.disabled=false;
+    }
   }
 
   function showQuestion(question) {
@@ -90,16 +137,19 @@ const practice = (() => {
         const data=await send('/answer',{id:run.id,index,choice});
         if(current!==version) return;
         message();
-        const correct=options[data.correct];
-        const hit=choice===data.correct;
-        if(!hit) run.missed.push({prompt,correct,answer:options[choice],explanation:data.explanation});
         buttons[choice].classList.add('selected');
-        if(!hit) buttons[choice].classList.add('wrong');
-        buttons[data.correct].classList.add('correct');
-        $('training-feedback').textContent=(hit ? 'Correta. ' : 'Incorreta. Resposta correta: '+correct+'. ')+data.explanation;
-        $('training-feedback').dataset.verdict=hit ? 'correct' : 'incorrect';
+        if(data.correct!==undefined) {
+          const correct=options[data.correct];
+          const hit=choice===data.correct;
+          if(!hit) buttons[choice].classList.add('wrong');
+          buttons[data.correct].classList.add('correct');
+          $('training-feedback').textContent=(hit ? 'Correta. ' : 'Incorreta. Resposta correta: '+correct+'. ')+data.explanation;
+          $('training-feedback').dataset.verdict=hit ? 'correct' : 'incorrect';
+        } else {
+          $('training-feedback').textContent='Resposta registrada.';
+        }
         next.textContent=data.next ? 'Próxima questão' : 'Ver resultado';
-        next.onclick=()=>data.next ? showQuestion(data.next) : showResult(data.score);
+        next.onclick=()=>data.next ? showQuestion(data.next) : showResult(data);
         next.hidden=false;
         if(view==='training') next.focus({preventScroll:true});
       } catch(error) {
@@ -116,39 +166,41 @@ const practice = (() => {
 
   form.addEventListener('submit',async event=>{
     event.preventDefault();
-    const payload={topic:topicSelect.value,difficulty:Number(difficultySelect.value)};
+    const payload={mode:modeSelect.value,topic:topicSelect.value,difficulty:Number(difficultySelect.value)};
     const current=++version;
-    form.hidden=true;
+    form.hidden=$('training-history').hidden=true;
     message('Preparando treino…');
     try {
       const data=await send('/start',payload);
       if(current!==version) return;
       message();
-      run={id:data.id,total:data.total,missed:[]};
+      run={id:data.id,total:data.total};
       $('training-round').hidden=false;
       $('training-reset').hidden=false;
       showQuestion(data.question);
     } catch(error) {
       if(current!==version) return;
       form.hidden=false;
+      $('training-history').hidden=!$('training-history-list').childElementCount;
       message(error.status ? error.message : 'Não foi possível começar o treino. Tente novamente.');
     }
   });
 
-  async function showResult(score) {
+  async function showResult({score,total,mistakes}) {
     const current=version;
     $('training-round').hidden=true;
     $('training-result').hidden=false;
-    $('training-score').textContent=score+' de '+run.total+' acertos';
+    $('training-reset').hidden=false;
+    $('training-score').textContent=score+' de '+total+' acertos';
     $('training-review').open=false;
-    $('training-review').hidden=!run.missed.length;
-    $('training-mistakes').replaceChildren(...run.missed.map(({prompt,correct,answer,explanation})=>{
+    $('training-review').hidden=!mistakes.length;
+    $('training-mistakes').replaceChildren(...mistakes.map(({prompt,correct,answer,explanation})=>{
       const item=make('li');
       item.append(make('strong',prompt),make('span','Sua resposta · '+answer),
         make('span','Correta · '+correct),make('p',explanation));
       return item;
     }));
-    $('training-score').focus({preventScroll:true});
+    if(view==='training') $('training-score').focus({preventScroll:true});
     try {
       const {progress}=await send();
       if(current===version) showTotals(progress);
@@ -158,10 +210,12 @@ const practice = (() => {
   }
 
   function open(topic) {
+    if(topic) modeSelect.value='practice';
     setView('training');
     setup(topic);
   }
 
+  modeSelect.addEventListener('change',renderMode);
   retry.addEventListener('click',()=>retryAction?.());
   $('training-reset').addEventListener('click',()=>setup());
   $('training-open').addEventListener('click',()=>open());

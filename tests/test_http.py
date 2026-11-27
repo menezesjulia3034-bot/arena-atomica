@@ -176,6 +176,43 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(progress(second), {"attempts": 1, "hits": hits, "questions": 2})
         self.assertEqual(progress(other), {"attempts": 0, "hits": 0, "questions": 0})
 
+    def test_exam_delays_feedback_and_saves_private_review(self):
+        base = "/api/training"
+        cookie = self.session("marie@example.com")
+        other = self.session("other@example.com", "Rosa")
+
+        def post(action, payload):
+            status, _, body = self.post(base + action, payload, Cookie=cookie)
+            self.assertEqual(status, 200)
+            return json.loads(body)
+
+        attempt = post("/start", {"mode": "exam", "difficulty": 2})
+        self.assertEqual(attempt["total"], 5)
+        result_path = base + "/results/" + attempt["id"]
+        self.assertEqual(self.request("GET", result_path, Cookie=cookie)[0], 404)
+        question = attempt["question"]
+        seen = set()
+        for index in range(attempt["total"]):
+            self.assertEqual(question["index"], index)
+            seen.add(question["prompt"])
+            answer = post("/answer", {"id": attempt["id"], "index": index, "choice": 0})
+            question = answer["next"]
+            if question:
+                self.assertEqual(set(answer), {"next"})
+        self.assertEqual(len(seen), 5)
+        self.assertEqual(len(answer["mistakes"]), 5 - answer["score"])
+        self.assertIsNone(answer["next"])
+        self.assertEqual(self.request("GET", result_path, Cookie=other)[0], 404)
+        self.assertEqual(self.request("GET", result_path)[0], 401)
+        self.app.game = server.Game(self.app.game.path)
+        status, _, body = self.request("GET", result_path, Cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {key: answer[key] for key in ("score", "total", "mistakes")})
+        overview = json.loads(self.request("GET", base, Cookie=cookie)[2])
+        self.assertEqual(overview["recent"][0]["id"], attempt["id"])
+        self.assertEqual(overview["recent"][0]["difficulty"], 2)
+        self.assertEqual(json.loads(self.request("GET", base, Cookie=other)[2])["recent"], [])
+
     def test_password_confirmation_and_session_expiry(self):
         invalid = {"name": "Marie", "email": "marie@example.com", "password": self.password, "confirmation": "different"}
         status, _, body = self.post("/api/auth/register", invalid)

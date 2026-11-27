@@ -30,6 +30,15 @@ def public_question(questions, index):
     return {"index": index, "prompt": prompt, "options": options}
 
 
+def completed_result(questions, answers, hits):
+    mistakes = []
+    for (prompt, options, correct, explanation), choice in zip(questions, answers):
+        if choice != correct:
+            mistakes.append({"prompt": prompt, "correct": options[correct],
+                             "answer": options[choice], "explanation": explanation})
+    return {"score": hits, "total": len(questions), "mistakes": mistakes}
+
+
 class Training:
     def __init__(self, connect):
         self.connect = connect
@@ -43,16 +52,38 @@ class Training:
                        COALESCE(SUM(total), 0) AS questions
                 FROM training_attempts WHERE account=? AND finished IS NOT NULL
             """, (account,)).fetchone()
-        return {"topics": list(BANK), "progress": dict(totals)}
+            recent = db.execute("""
+                SELECT id, topic, difficulty, hits, total, finished
+                FROM training_attempts WHERE account=? AND finished IS NOT NULL
+                ORDER BY finished DESC, id DESC LIMIT 10
+            """, (account,)).fetchall()
+        return {"topics": list(BANK), "progress": dict(totals), "recent": [dict(row) for row in recent]}
+
+    def result(self, account, attempt):
+        with closing(self.connect()) as db:
+            row = db.execute("""
+                SELECT questions, answers, hits FROM training_attempts
+                WHERE id=? AND account=? AND finished IS NOT NULL
+            """, (attempt, account)).fetchone()
+        if row is None:
+            return 404, {"error": "Resultado de treino indisponível."}
+        return 200, completed_result(json.loads(row["questions"]), json.loads(row["answers"]), row["hits"])
 
     def start(self, account, payload):
+        mode = payload.get("mode", "practice")
         topic, difficulty = payload.get("topic"), payload.get("difficulty")
-        if (not isinstance(topic, str) or topic not in BANK or
-                type(difficulty) is not int or not 0 <= difficulty < len(BANK[topic])):
-            return 400, {"error": "Escolha um assunto e uma dificuldade válidos."}
+        if type(difficulty) is not int or not 0 <= difficulty < 3:
+            return 400, {"error": "Escolha uma dificuldade válida."}
+        if mode == "exam":
+            topic = ""
+            bank = [RNG.choice(levels[difficulty]) for levels in BANK.values()]
+        elif mode == "practice" and isinstance(topic, str) and topic in BANK:
+            bank = BANK[topic][difficulty]
+        else:
+            return 400, {"error": "Escolha um modo e um assunto válidos."}
 
         questions = []
-        for prompt, correct, distractors, explanation in BANK[topic][difficulty]:
+        for prompt, correct, distractors, explanation in bank:
             options = [correct, *distractors]
             RNG.shuffle(options)
             questions.append((prompt, options, options.index(correct), explanation))
@@ -93,8 +124,9 @@ class Training:
                 db.execute("UPDATE training_attempts SET answers=?, hits=?, finished=? WHERE id=?",
                            (json.dumps(answers), hits, finished, attempt))
 
-        result = {"correct": correct, "explanation": explanation,
-                  "next": public_question(questions, index + 1)}
+        result = {"next": public_question(questions, index + 1)}
+        if row["topic"]:
+            result.update(correct=correct, explanation=explanation)
         if result["next"] is None:
-            result["score"] = hits
+            result.update(completed_result(questions, answers, hits))
         return 200, result

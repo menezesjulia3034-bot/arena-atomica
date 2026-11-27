@@ -191,10 +191,17 @@
     <button id="training-retry" class="link-button" type="button" hidden>Tentar novamente</button>
     <form id="training-form" hidden>
       <div class="training-filters">
-        <label>Assunto <select id="training-topic"></select></label>
+        <label>Modo
+          <select id="training-mode">
+            <option value="practice">Por assunto</option>
+            <option value="exam">Simulado</option>
+          </select>
+        </label>
+        <label id="training-topic-field">Assunto <select id="training-topic"></select></label>
         <label>Dificuldade <select id="training-difficulty"></select></label>
       </div>
-      <button class="primary" type="submit">Começar treino</button>
+      <p id="training-exam-note" class="panel-note" hidden>Uma questão de cada assunto. Veja o resultado e revise os erros ao final.</p>
+      <button id="training-start" class="primary" type="submit">Começar treino</button>
     </form>
     <section id="training-round" hidden aria-labelledby="training-question">
       <p id="training-progress" class="panel-note"></p>
@@ -209,6 +216,10 @@
         <summary>Revisar erros</summary>
         <ol id="training-mistakes"></ol>
       </details>
+    </section>
+    <section id="training-history" class="history" hidden aria-labelledby="training-history-title">
+      <h3 id="training-history-title">Treinos recentes</h3>
+      <ul id="training-history-list"></ul>
     </section>
     <div class="training-footer">
       <button id="training-reset" class="link-button" type="button" hidden>Escolher outro treino</button>

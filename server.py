@@ -472,6 +472,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, json.dumps(profile).encode("utf-8"), "application/json")
         elif route == "/api/training":
             self.training_api("overview")
+        elif route.startswith("/api/training/results/"):
+            self.training_api("result", route.removeprefix("/api/training/results/"))
         elif route == "/api/history":
             account = self.account()
             if account is None:
@@ -552,6 +554,8 @@ class Handler(BaseHTTPRequestHandler):
         training = self.server.game.training
         if action == "overview":
             self.json(200, training.overview(account["id"]))
+        elif action == "result":
+            self.json(*training.result(account["id"], payload))
         elif action == "start":
             self.json(*training.start(account["id"], payload))
         else:
