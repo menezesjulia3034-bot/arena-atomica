@@ -9,7 +9,7 @@ import time
 from threading import BoundedSemaphore, Lock
 
 from accounts import Accounts, SESSION_SECONDS, valid_display_name
-from training import Training
+from training import BANK as TRAINING_BANK, Training
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 QUESTIONS = json.loads((ROOT / "questions.json").read_text(encoding="utf-8"))
+LESSONS = json.loads((ROOT / "lessons.json").read_text(encoding="utf-8"))
 CHEMISTS = ("curie", "mendeleev", "lavoisier", "franklin")
 ARENAS = ("cristais", "eletrolise", "estufa")
 COUNTDOWN_SECONDS = 3
@@ -71,12 +72,36 @@ class Game:
             """)
         self.accounts = Accounts(self.connect)
         self.training = Training(self.connect)
+        with closing(self.connect()) as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS study_progress (
+                    account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+                    topic TEXT NOT NULL,
+                    PRIMARY KEY (account, topic)
+                )
+            """)
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         return db
+
+    def study_progress(self, account):
+        with closing(self.connect()) as db:
+            return [row["topic"] for row in db.execute(
+                "SELECT topic FROM study_progress WHERE account=? ORDER BY topic", (account,)
+            ) if row["topic"] in LESSONS]
+
+    def set_study_progress(self, account, topic, completed):
+        with closing(self.connect()) as db:
+            if completed:
+                db.execute("""
+                    INSERT INTO study_progress (account, topic) VALUES (?, ?)
+                    ON CONFLICT(account, topic) DO NOTHING
+                """, (account, topic))
+            else:
+                db.execute("DELETE FROM study_progress WHERE account=? AND topic=?", (account, topic))
 
     def save(self, db, match):
         db.execute("UPDATE matches SET data=?, ended=? WHERE id=?",
@@ -470,6 +495,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
             else:
                 self.respond(200, json.dumps(profile).encode("utf-8"), "application/json")
+        elif route == "/api/study":
+            account = self.account()
+            self.json(200, {"lessons": LESSONS,
+                            "practiceTopics": [topic for topic in LESSONS if topic in TRAINING_BANK],
+                            "completed": self.server.game.study_progress(account["id"]) if account else []})
         elif route == "/api/training":
             self.training_api("overview")
         elif route.startswith("/api/training/results/"):
@@ -505,7 +535,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path not in ("/api/ready", "/api/cancel", "/api/answer", "/api/leave",
                              "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/profile",
-                             "/api/training/start", "/api/training/answer"):
+                             "/api/training/start", "/api/training/answer", "/api/study"):
             self.send_error(404)
             return
         if not self.can_write():
@@ -531,6 +561,8 @@ class Handler(BaseHTTPRequestHandler):
             self.auth(self.path.rsplit("/", 1)[1], payload)
         elif self.path.startswith("/api/training/"):
             self.training_api(self.path.rsplit("/", 1)[1], payload)
+        elif self.path == "/api/study":
+            self.save_study_progress(payload)
         elif self.path == "/api/profile":
             account = self.account()
             if account is None:
@@ -545,6 +577,18 @@ class Handler(BaseHTTPRequestHandler):
             self.json(200, {"name": name.strip()})
         else:
             self.api(self.path, payload)
+
+    def save_study_progress(self, payload):
+        account = self.account()
+        if account is None:
+            self.json(401, {"error": "Entre na sua conta para salvar seu progresso."})
+            return
+        topic, completed = payload.get("topic"), payload.get("completed")
+        if not isinstance(topic, str) or topic not in LESSONS or type(completed) is not bool:
+            self.json(400, {"error": "Aula ou estado inválido."})
+            return
+        self.server.game.set_study_progress(account["id"], topic, completed)
+        self.json(200, {"topic": topic, "completed": completed})
 
     def training_api(self, action, payload=None):
         account = self.account()

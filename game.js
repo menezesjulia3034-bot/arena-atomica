@@ -651,6 +651,7 @@ async function request(action,payload) {
         if($('instructions').open) $('instructions').close();
         historyLoad?.abort();
         practice.clear();
+        study.clear();
         $('history-list').replaceChildren();
         $('history-topics').replaceChildren();
         $('history-filter').value='';

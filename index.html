@@ -173,14 +173,18 @@
   </section>
   <section class="panel profile" id="study-view" hidden aria-labelledby="study-title">
     <h2 id="study-title">Laboratório de estudos</h2>
-    <div class="training-filters"><label>Assunto <select id="study-topic"></select></label></div>
-    <article class="study-lesson" aria-live="polite">
+    <p id="study-progress" class="panel-note" hidden></p>
+    <p id="study-status" class="panel-note" role="status"></p>
+    <button id="study-retry" class="link-button" type="button" hidden>Tentar novamente</button>
+    <div class="training-filters"><label>Assunto <select id="study-topic" disabled></select></label></div>
+    <article id="study-lesson" class="study-lesson" aria-live="polite" hidden>
       <h3>Conceito</h3><p id="study-concept"></p>
       <h3>Exemplo</h3><p id="study-example"></p>
       <h3>Para lembrar</h3><p id="study-takeaway"></p>
     </article>
     <div class="training-footer">
-      <button id="study-practice" class="primary" type="button">Praticar este assunto</button>
+      <button id="study-complete" class="link-button" type="button" hidden>Marcar como concluída</button>
+      <button id="study-practice" class="primary" type="button" hidden>Praticar este assunto</button>
       <button id="study-back" class="link-button" type="button">Voltar ao lobby</button>
     </div>
   </section>

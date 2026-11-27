@@ -213,6 +213,39 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(overview["recent"][0]["difficulty"], 2)
         self.assertEqual(json.loads(self.request("GET", base, Cookie=other)[2])["recent"], [])
 
+    def test_study_lessons_are_public_and_completion_is_private(self):
+        path = "/api/study"
+        topic = "Ácidos e bases"
+        cookie = self.session("marie@example.com")
+        other = self.session("other@example.com", "Rosa")
+
+        def study(**headers):
+            status, _, body = self.request("GET", path, **headers)
+            self.assertEqual(status, 200)
+            return json.loads(body)
+
+        guest = study()
+        self.assertIn(topic, guest["lessons"])
+        self.assertIn(topic, guest["practiceTopics"])
+        self.assertEqual(guest["completed"], [])
+        payload = {"topic": topic, "completed": True}
+        self.assertEqual(self.post(path, payload)[0], 401)
+        self.assertEqual(self.post(path, dict(payload, topic="Inválido"), Cookie=cookie)[0], 400)
+        self.assertEqual(self.post(path, dict(payload, completed=1), Cookie=cookie)[0], 400)
+        self.assertEqual(self.post(path, payload, Cookie=cookie, Origin="https://outro.example.com")[0], 403)
+        for _ in range(2):
+            self.assertEqual(self.post(path, payload, Cookie=cookie)[0], 200)
+
+        _, headers, _ = self.post("/api/auth/login", {"email": "marie@example.com", "password": self.password})
+        second = headers["Set-Cookie"].split(";")[0]
+        self.app.game = server.Game(self.app.game.path)
+        self.assertEqual(study(Cookie=second)["completed"], [topic])
+        self.assertEqual(study(Cookie=other), guest)
+        self.assertEqual(study(), guest)
+        for _ in range(2):
+            self.assertEqual(self.post(path, dict(payload, completed=False), Cookie=second)[0], 200)
+        self.assertEqual(study(Cookie=cookie)["completed"], [])
+
     def test_password_confirmation_and_session_expiry(self):
         invalid = {"name": "Marie", "email": "marie@example.com", "password": self.password, "confirmation": "different"}
         status, _, body = self.post("/api/auth/register", invalid)

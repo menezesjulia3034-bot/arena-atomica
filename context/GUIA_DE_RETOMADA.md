@@ -20,7 +20,7 @@ Este documento é contexto de trabalho para retomar o projeto em uma sessão nov
 | `arena.js` | Renderização voxel, personagens, cenários, combate e finalizações no Canvas. |
 | `questions.json` | Banco privado do duelo, derivado de `Simulado_P2_90_questoes.pdf`. Tem 90 questões, trinta por dificuldade, com temas e explicações. |
 | `training.json`, `training.py`, `practice.js` | Banco solo privado com 24 exercícios, filtros, validação das respostas, revisão e progresso de treinos concluídos por conta. |
-| `study.js` | Laboratório com conceitos e exemplos para os cinco temas do duelo. As recomendações do histórico abrem a aula, que encaminha ao treino apropriado. |
+| `lessons.json`, `study.js` | Laboratório com conceitos e exemplos para os cinco temas do duelo e conclusão de aulas por conta. As recomendações do histórico abrem a aula, que encaminha ao treino apropriado. |
 | `tests/test_duel.py`, `tests/test_http.py` | Regras e persistência do duelo, sessões, validação HTTP, isolamento do histórico e compatibilidade de dados. |
 | `Dockerfile`, `compose.yaml`, `.dockerignore` | Contêiner sem root, lista de arquivos incluídos, volume do SQLite, porta e origem pública. Ao criar um módulo necessário em runtime, confira também essa lista. |
 
@@ -34,7 +34,7 @@ O painel pós-login exibe até três duelos recentes e dá acesso à arena, ao t
 
 **Duelo.** Pareamento aleatório entre dois jogadores prontos, contagem de três segundos, até dez rodadas. A primeira resposta tem 35 segundos. Após ela, o outro jogador tem 15 segundos. A revelação dura três segundos quando os dois respondem e sete quando há timeout. Cada acerto soma um ponto. Se só um acertar, o outro perde vida. Se ambos acertarem, esquivam e ninguém perde vida. Golpe comum causa 25 PV, especial carregado a cada três acertos causa até 40 PV e golpe letal usa a finalização do químico. Vence quem nocautear ou terminar com mais vida; vida igual dá empate. Desistência não substitui um resultado já decidido. O servidor valida prazos, respostas e pontos.
 
-**Questões e revisão.** O servidor embaralha as alternativas na mesma ordem para os dois jogadores e registra essa ordem para o gabarito. Partidas antigas sem ordem salva usam a ordem original. Não exponha o banco competitivo nem o gabarito antes da revelação. Não confunda pontuação do quiz com PV. Treinos concluídos registram acertos e total de questões na conta. O simulado reúne uma questão por tema e libera a revisão ao final. Os dez treinos mais recentes podem ser reabertos para revisar erros. O laboratório ainda não registra progresso de estudo.
+**Questões e revisão.** O servidor embaralha as alternativas na mesma ordem para os dois jogadores e registra essa ordem para o gabarito. Partidas antigas sem ordem salva usam a ordem original. Não exponha o banco competitivo nem o gabarito antes da revelação. Não confunda pontuação do quiz com PV. Treinos concluídos registram acertos e total de questões na conta. O simulado reúne uma questão por tema e libera a revisão ao final. Os dez treinos mais recentes podem ser reabertos para revisar erros. O laboratório salva na conta as aulas marcadas como concluídas, com opção de desmarcar.
 
 ## Executar e validar
 
@@ -54,7 +54,7 @@ Para verificar o multiplayer, use **duas contas em dois perfis de navegador**. P
 ## Próximos passos conhecidos
 
 - **Recuperação de senha:** falta definir o serviço de entrega de e-mail. Não declare que a recuperação funciona até implementar e verificar o envio e o fluxo de redefinição.
-- **Treino e biblioteca:** Ampliar o currículo e registrar progresso de estudo no laboratório.
+- **Treino e biblioteca:** Ampliar o currículo do laboratório.
 - **Ranking, XP, conquistas e desafios:** dependem de regras de negócio. Confirme critérios antes de criar pontuações, recompensas ou competição pública.
 
 Atualize este guia quando mudanças verificadas alterarem o estado, o modelo de dados ou os comandos de retomada.
