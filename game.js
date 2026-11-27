@@ -308,7 +308,7 @@ function renderReviewTopics() {
     make('p','Temas com mais erros nos seus últimos duelos.'),suggestions);
 }
 
-let historyPage=1, historyOpponent='';
+let historyPage=1, historySearch={};
 let historyLoad;
 async function loadHistory(page) {
   historyLoad?.abort();
@@ -325,7 +325,7 @@ async function loadHistory(page) {
   status.textContent='Carregando duelos…';
   renderReviewTopics();
   try {
-    const query=new URLSearchParams({page,outcome:filter,opponent:historyOpponent});
+    const query=new URLSearchParams({page,outcome:filter,...historySearch});
     const response=await fetch('/api/history?'+query,{
       signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
     });
@@ -349,15 +349,39 @@ async function loadHistory(page) {
   }
 }
 
+function clearHistorySearch() {
+  historySearch={};
+  $('history-opponent').value=$('history-from').value=$('history-to').value='';
+  $('history-to').setCustomValidity('');
+  $('history-clear-search').hidden=true;
+}
+
 $('history-search').addEventListener('submit',event=>{
   event.preventDefault();
-  historyOpponent=$('history-opponent').value.trim();
-  $('history-clear-search').hidden=!historyOpponent;
+  const from=$('history-from');
+  const to=$('history-to');
+  if(from.value && to.value && from.value>to.value) {
+    to.setCustomValidity('A data final deve ser igual ou posterior à inicial.');
+    to.reportValidity();
+    return;
+  }
+  historySearch={};
+  const opponent=$('history-opponent').value.trim();
+  if(opponent) historySearch.opponent=opponent;
+  if(from.value) historySearch.since=new Date(from.value+'T00:00:00').getTime()/1000;
+  if(to.value) {
+    const end=new Date(to.value+'T00:00:00');
+    end.setDate(end.getDate()+1);
+    historySearch.until=end.getTime()/1000;
+  }
+  $('history-clear-search').hidden=!Object.keys(historySearch).length;
   loadHistory(1);
 });
+for(const id of ['history-from','history-to']) {
+  $(id).addEventListener('input',()=>$('history-to').setCustomValidity(''));
+}
 $('history-clear-search').addEventListener('click',()=>{
-  historyOpponent=$('history-opponent').value='';
-  $('history-clear-search').hidden=true;
+  clearHistorySearch();
   loadHistory(1);
   $('history-opponent').focus();
 });
@@ -711,8 +735,7 @@ async function request(action,payload) {
         $('history-list').replaceChildren();
         $('history-topics').replaceChildren();
         $('history-filter').value='';
-        historyOpponent=$('history-opponent').value='';
-        $('history-clear-search').hidden=true;
+        clearHistorySearch();
         $('dashboard-recent').replaceChildren();
         dashboardProgressLoad?.abort();
         $('dashboard-progress').hidden=true;

@@ -24,7 +24,7 @@ Abra `http://localhost:8000`. Para testar um duelo local, use duas contas em per
 2. Responda clicando em uma alternativa ou com as teclas **1 a 4**. Há 35 segundos para a primeira resposta. Depois dela, o outro jogador recebe 15 segundos.
 3. Cada acerto vale um ponto. Se só um acertar, o outro perde vida. A cada três acertos, o jogador carrega um especial. Os dois acertando, ambos esquivam.
 4. Vence quem derrubar o oponente ou terminar a décima rodada com mais vida. Vidas iguais dão empate. A pontuação serve para acompanhar o desempenho no quiz.
-5. Consulte as explicações em **O que você aprendeu?**. O histórico exibe os duelos em páginas de dez, com filtro por resultado, busca pelo nome do adversário, detalhes das partidas e sugestões de revisão a partir dos erros recentes. **Jogar novamente** volta à fila geral. Em **Perfil**, edite seu nome de exibição e consulte o total de duelos, pontos e a precisão nas respostas marcadas.
+5. Consulte as explicações em **O que você aprendeu?**. O histórico exibe os duelos em páginas de dez, com filtro por resultado, busca pelo nome do adversário, filtro por período, detalhes das partidas e sugestões de revisão a partir dos erros recentes. **Jogar novamente** volta à fila geral. Em **Perfil**, edite seu nome de exibição e consulte o total de duelos, pontos e a precisão nas respostas marcadas.
 
 ## Contas e dados antigos
 

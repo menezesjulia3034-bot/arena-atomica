@@ -104,7 +104,8 @@ class HttpTest(unittest.TestCase):
         other = self.session("other@example.com", "Outra")
         path = "/api/history"
         self.assertEqual(self.request("GET", path)[0], 401)
-        for query in ("page=0", "page=" + "9" * 30, "outcome=invalid", "opponent=" + "a" * 49):
+        for query in ("page=0", "page=" + "9" * 30, "outcome=invalid", "opponent=" + "a" * 49,
+                      "since=texto", "since=10&until=10", "until=" + "9" * 30):
             self.assertEqual(self.request("GET", f"{path}?{query}", Cookie=marie)[0], 400)
         with closing(self.app.game.connect()) as db:
             first, second = [db.execute("SELECT player FROM accounts WHERE email=?", (email,)).fetchone()[0]
@@ -138,6 +139,9 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(len(history(marie, "?opponent=ros&page=2")["items"]), 2)
         self.assertEqual(len(history(rosa, "?opponent=marie&page=2")["items"]), 3)
         self.assertEqual(history(marie, "?opponent=%25")["items"], [])
+        self.assertEqual([row["id"] for row in history(marie, "?since=10&until=12")["items"]], ["11", "10"])
+        self.assertEqual([row["id"] for row in history(marie, "?since=0&until=1")["items"]], ["0"])
+        self.assertEqual([row["id"] for row in history(marie, "?since=12&outcome=draw&opponent=julia")["items"]], ["draw"])
         self.assertEqual(history(other), {"items": [], "hasNext": False})
 
     def test_training_scores_on_server_and_persists_once_per_account(self):
