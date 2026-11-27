@@ -737,7 +737,7 @@ async function request(action,payload) {
 }
 
 async function poll() {
-  if(inFlight || pending || (connected && state?.authenticated===false)) return;
+  if(resetToken || inFlight || pending || (connected && state?.authenticated===false)) return;
   inFlight=request('state');
   try { await inFlight; } finally { inFlight=null; }
 }
@@ -796,7 +796,75 @@ function registrationErrors() {
 }
 
 let authMode='login';
+let recoveryMode;
+let resetToken=new URLSearchParams(location.hash.slice(1)).get('redefinir');
+if(resetToken!==null) history.replaceState(null,'',location.pathname+location.search);
+
+function switchRecovery(mode) {
+  recoveryMode=mode;
+  $('auth-form').hidden=Boolean(mode);
+  $('auth-forgot-form').hidden=mode!=='forgot';
+  $('auth-reset-form').hidden=mode!=='reset';
+  $('auth-links').hidden=Boolean(mode);
+  $('auth-recovery-back').hidden=!mode;
+  if(mode==='forgot') {
+    $('auth-title').textContent='Recuperar senha';
+    $('auth-recovery-email').value=$('auth-email').value;
+    $('auth-recovery-email').focus();
+  } else if(mode==='reset') {
+    $('auth-title').textContent='Redefinir senha';
+    $('auth-new-password').focus();
+  } else {
+    updateAuthForm();
+    $('auth-email').focus();
+  }
+}
+
+async function submitRecovery(event, mode, payload) {
+  event.preventDefault();
+  if(pending) return;
+  pending=true;
+  const submit=event.submitter || event.currentTarget.querySelector('button');
+  submit.disabled=$('auth-recovery-back').disabled=true;
+  const feedback=$('auth-feedback');
+  feedback.textContent='Enviando…';
+  try {
+    const response=await fetch('/api/auth/'+mode,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
+      signal:AbortSignal.timeout(10000),
+    });
+    const result=await response.json();
+    if(response.ok) {
+      event.target.reset();
+      resetToken=null;
+      switchRecovery(null);
+    }
+    feedback.textContent=result.message || result.error;
+  } catch {
+    feedback.textContent='Não foi possível concluir. Tente novamente.';
+  } finally {
+    pending=false;
+    submit.disabled=$('auth-recovery-back').disabled=false;
+  }
+}
+
+$('auth-recover').addEventListener('click',()=>{
+  $('auth-feedback').textContent='';
+  switchRecovery('forgot');
+});
+$('auth-recovery-back').addEventListener('click',()=>{
+  resetToken=null;
+  $('auth-reset-form').reset();
+  $('auth-feedback').textContent='';
+  switchRecovery(null);
+});
+$('auth-forgot-form').addEventListener('submit',event=>submitRecovery(event,'forgot',{email:$('auth-recovery-email').value}));
+$('auth-reset-form').addEventListener('submit',event=>submitRecovery(event,'reset',{
+  token:resetToken,password:$('auth-new-password').value,confirmation:$('auth-new-confirm').value,
+}));
+
 function updateAuthForm() {
+  if(recoveryMode) return;
   const register=authMode==='register';
   $('auth-form').noValidate=register;
   $('auth-title').textContent=register ? 'Criar conta' : 'Entrar na Arena';
@@ -809,6 +877,7 @@ function updateAuthForm() {
   $('auth-claim-row').hidden=!register || !state?.legacyAvailable;
   $('auth-submit').textContent=register ? 'Criar conta' : 'Entrar';
   $('auth-mode').textContent=register ? 'Já tenho conta' : 'Criar conta';
+  $('auth-recover').hidden=register;
 }
 
 async function authAction(mode,payload) {
@@ -935,6 +1004,7 @@ addEventListener('keydown',event=>{
     !$('instructions').open && !['INPUT','TEXTAREA'].includes(event.target.tagName) && !event.repeat) respond(choice);
 });
 
+if(resetToken) switchRecovery('reset');
 setInterval(poll,850);
 setInterval(updateClock,200);
 poll();

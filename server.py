@@ -5,10 +5,14 @@ import json
 import os
 import secrets
 import sqlite3
+import smtplib
+import ssl
+import sys
 import time
-from threading import BoundedSemaphore, Lock
+from threading import BoundedSemaphore, Lock, Thread
+from email.message import EmailMessage
 
-from accounts import Accounts, SESSION_SECONDS, valid_display_name
+from accounts import Accounts, SESSION_SECONDS, normalized_email, utf8_length, valid_display_name
 from training import BANK as TRAINING_BANK, HISTORY_PAGE_SIZE, Training
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -434,6 +438,31 @@ def public_origin(value):
     raise argparse.ArgumentTypeError("Informe uma origem HTTP(S), por exemplo https://arena.exemplo.com.")
 
 
+def smtp_sender(origin):
+    host = os.environ.get("REACAO_SMTP_HOST")
+    sender = os.environ.get("REACAO_SMTP_FROM")
+    if not host or not sender or not origin.startswith("https://"):
+        return None
+    port = int(os.environ.get("REACAO_SMTP_PORT", "465"))
+    username = os.environ.get("REACAO_SMTP_USER")
+    password = os.environ.get("REACAO_SMTP_PASSWORD", "")
+
+    def send(email, token):
+        message = EmailMessage()
+        message["From"] = sender
+        message["To"] = email
+        message["Subject"] = "Redefinição de senha da Arena Atômica"
+        message.set_content("Abra o link abaixo para redefinir sua senha em até 30 minutos.\n\n"
+                            f"{origin}/#redefinir={token}\n\n"
+                            "Se você não fez esta solicitação, ignore este e-mail.")
+        with smtplib.SMTP_SSL(host, port, timeout=8, context=ssl.create_default_context()) as smtp:
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+
+    return send
+
+
 class Server(ThreadingHTTPServer):
     next_tick = 0
     origin = ""
@@ -443,6 +472,8 @@ class Server(ThreadingHTTPServer):
         self.auth_attempts = {}
         self.auth_lock = Lock()
         self.auth_workers = BoundedSemaphore(4)
+        self.reset_workers = BoundedSemaphore(2)
+        self.send_reset = None
 
     def allow_auth(self, address):
         window = int(time.monotonic() // 60)
@@ -454,6 +485,23 @@ class Server(ThreadingHTTPServer):
                 return False
             self.auth_attempts[address] = (window, count + 1)
             return True
+
+    def queue_reset(self, email, now):
+        if not self.reset_workers.acquire(blocking=False):
+            return False
+
+        def deliver():
+            try:
+                token = self.game.accounts.request_reset(email, now)
+                if token:
+                    self.send_reset(email, token)
+            except (OSError, ValueError, sqlite3.Error):
+                print("Falha ao enviar e-mail de recuperação.", file=sys.stderr)
+            finally:
+                self.reset_workers.release()
+
+        Thread(target=deliver, daemon=True).start()
+        return True
 
     def service_actions(self):
         if time.monotonic() < self.next_tick:
@@ -546,7 +594,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path not in ("/api/ready", "/api/cancel", "/api/answer", "/api/leave",
-                             "/api/auth/register", "/api/auth/login", "/api/auth/logout", "/api/profile",
+                             "/api/auth/register", "/api/auth/login", "/api/auth/logout",
+                             "/api/auth/forgot", "/api/auth/reset", "/api/profile",
                              "/api/training/start", "/api/training/answer", "/api/study"):
             self.send_error(404)
             return
@@ -665,10 +714,30 @@ class Handler(BaseHTTPRequestHandler):
         if not self.server.allow_auth(self.client_address[0]):
             self.json(429, {"error": "Muitas tentativas. Aguarde um minuto e tente novamente."})
             return
+        if action == "forgot":
+            email = normalized_email(payload.get("email"))
+            if email is None:
+                self.json(400, {"error": "Informe um e-mail válido."})
+            elif self.server.send_reset is None:
+                self.json(503, {"error": "A recuperação por e-mail está indisponível."})
+            elif not self.server.queue_reset(email, now):
+                self.json(503, {"error": "Tente novamente em instantes."})
+            else:
+                self.json(200, {"message": "Se houver uma conta com esse e-mail, você receberá um link."})
+            return
         if not self.server.auth_workers.acquire(blocking=False):
             self.json(503, {"error": "Há muitas solicitações em andamento. Tente novamente."})
             return
         try:
+            if action == "reset":
+                password = payload.get("password")
+                if not utf8_length(password, 256) or len(password) < 12 or password != payload.get("confirmation"):
+                    self.json(400, {"error": "Use pelo menos 12 caracteres e confirme a nova senha."})
+                elif not accounts.reset_password(payload.get("token"), password, now):
+                    self.json(400, {"error": "O link é inválido ou expirou."})
+                else:
+                    self.json(200, {"message": "Senha redefinida. Entre com a nova senha."})
+                return
             if action == "register":
                 token, error = accounts.register(payload, self.cookie("reacao"), now)
                 if error:
@@ -716,6 +785,7 @@ if __name__ == "__main__":
     server = Server((args.host, args.port), Handler)
     server.game = Game(args.db)
     server.origin = args.public_origin or ""
+    server.send_reset = smtp_sender(server.origin)
     print(f"Reação! na porta {server.server_port}", flush=True)
     try:
         server.serve_forever()

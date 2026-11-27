@@ -5,6 +5,7 @@ import threading
 import unittest
 from contextlib import closing
 from pathlib import Path
+from queue import Queue
 from unittest.mock import patch
 
 import server
@@ -337,6 +338,49 @@ class HttpTest(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(self.post(path, dict(payload, completed=False), Cookie=second)[0], 200)
         self.assertEqual(study(Cookie=cookie)["completed"], [])
+
+    def test_smtp_recovery_builds_link_from_configured_https_origin(self):
+        config = {"REACAO_SMTP_HOST": "smtp.example.com", "REACAO_SMTP_FROM": "arena@example.com",
+                  "REACAO_SMTP_PORT": "465", "REACAO_SMTP_USER": "arena", "REACAO_SMTP_PASSWORD": "test-secret"}
+        with patch.dict("os.environ", config), patch("server.smtplib.SMTP_SSL") as smtp:
+            self.assertIsNone(server.smtp_sender("http://localhost:8000"))
+            send = server.smtp_sender("https://arena.example.com")
+            send("marie@example.com", "fake-token")
+        connection = smtp.return_value.__enter__.return_value
+        message = connection.send_message.call_args.args[0]
+        self.assertEqual(message["To"], "marie@example.com")
+        self.assertIn("https://arena.example.com/#redefinir=fake-token", message.get_content())
+        connection.login.assert_called_once_with("arena", "test-secret")
+
+    def test_password_recovery_uses_single_use_links_and_revokes_sessions(self):
+        email = "marie@example.com"
+        cookie = self.session(email)
+        _, headers, _ = self.post("/api/auth/login", {"email": email, "password": self.password})
+        second = headers["Set-Cookie"].split(";")[0]
+        forgot = "/api/auth/forgot"
+        reset = "/api/auth/reset"
+        self.assertEqual(self.post(forgot, {"email": email})[0], 503)
+        sent = Queue()
+        self.app.send_reset = lambda recipient, token: sent.put((recipient, token))
+        status, _, unknown = self.post(forgot, {"email": "unknown@example.com"})
+        self.assertEqual(status, 200)
+        status, _, known = self.post(forgot, {"email": email})
+        self.assertEqual((status, known), (200, unknown))
+        recipient, token = sent.get(timeout=2)
+        self.assertEqual(recipient, email)
+        new_password = "nova-senha-para-teste"
+        data = {"token": token, "password": new_password, "confirmation": new_password}
+        self.assertEqual(self.post(reset, dict(data, confirmation="outra"))[0], 400)
+        self.assertEqual(self.post(reset, data, Origin="https://outro.example.com")[0], 403)
+        with patch("server.time.time", return_value=server.time.time() + 1801):
+            self.assertEqual(self.post(reset, data)[0], 400)
+        self.assertEqual(self.post(reset, data)[0], 200)
+        self.assertEqual(self.post(reset, data)[0], 400)
+        for session in (cookie, second):
+            state = json.loads(self.request("GET", "/api/state", Cookie=session)[2])
+            self.assertFalse(state["authenticated"])
+        self.assertEqual(self.post("/api/auth/login", {"email": email, "password": self.password})[0], 401)
+        self.assertEqual(self.post("/api/auth/login", {"email": email, "password": new_password})[0], 200)
 
     def test_password_confirmation_and_session_expiry(self):
         invalid = {"name": "Marie", "email": "marie@example.com", "password": self.password, "confirmation": "different"}

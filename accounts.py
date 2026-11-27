@@ -6,6 +6,8 @@ import secrets
 from contextlib import closing
 
 SESSION_SECONDS = 30 * 24 * 60 * 60
+RESET_SECONDS = 30 * 60
+RESET_COOLDOWN = 60
 EMAIL = re.compile(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (
@@ -22,6 +24,12 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS password_resets (
+    account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    digest TEXT NOT NULL UNIQUE,
+    requested REAL NOT NULL,
+    expires REAL NOT NULL
+);
 """
 
 
@@ -122,6 +130,45 @@ class Accounts:
             db.commit()
             return session, None
 
+    def request_reset(self, email, now):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            account = db.execute("SELECT id FROM accounts WHERE email=?", (email,)).fetchone()
+            if account is None:
+                return None
+            token = secrets.token_urlsafe(32)
+            saved = db.execute("""
+                INSERT INTO password_resets VALUES (?, ?, ?, ?)
+                ON CONFLICT(account) DO UPDATE SET digest=excluded.digest,
+                    requested=excluded.requested, expires=excluded.expires
+                WHERE password_resets.requested<=?
+            """, (account["id"], digest(token), now, now + RESET_SECONDS, now - RESET_COOLDOWN))
+            return token if saved.rowcount else None
+
+    def reset_password(self, token, password, now):
+        if not isinstance(token, str) or len(token) != 43 or not token.isascii():
+            return False
+        key = digest(token)
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT account FROM password_resets WHERE digest=? AND expires>?",
+                             (key, now)).fetchone()
+            if row is None:
+                return False
+            salt = secrets.token_bytes(16)
+            password_key = password_hash(password, salt)
+            db.execute("BEGIN IMMEDIATE")
+            account = row["account"]
+            consumed = db.execute("DELETE FROM password_resets WHERE digest=? AND expires>?",
+                                  (key, now))
+            if not consumed.rowcount:
+                return False
+            db.execute("UPDATE accounts SET salt=?, password_hash=? WHERE id=?", (salt, password_key, account))
+            db.execute("DELETE FROM sessions WHERE account=?", (account,))
+            db.execute("""UPDATE players SET ready=NULL, seen=0
+                          WHERE token=(SELECT player FROM accounts WHERE id=?)""", (account,))
+            db.commit()
+            return True
+
     @staticmethod
     def issue(db, account, now):
         token = secrets.token_urlsafe(32)
@@ -141,6 +188,9 @@ class Accounts:
             if not hmac.compare_digest(candidate, expected) or account is None:
                 return None
             db.execute("BEGIN IMMEDIATE")
+            current = db.execute("SELECT salt FROM accounts WHERE id=?", (account["id"],)).fetchone()
+            if current is None or current["salt"] != account["salt"]:
+                return None
             token = self.issue(db, account["id"], now)
             db.commit()
             return token

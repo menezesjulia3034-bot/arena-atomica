@@ -36,8 +36,19 @@
       <label id="auth-claim-row" class="auth-check" hidden><input type="checkbox" id="auth-claim"> Transferir os duelos do perfil antigo deste navegador</label>
       <button id="auth-submit" type="submit" class="primary">Entrar</button>
     </form>
+    <form id="auth-forgot-form" hidden>
+      <label>E-mail <input id="auth-recovery-email" type="email" autocomplete="email" maxlength="254" required></label>
+      <button class="primary" type="submit">Enviar link</button>
+    </form>
+    <form id="auth-reset-form" hidden>
+      <label>Nova senha <input id="auth-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <label>Confirmar nova senha <input id="auth-new-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+      <button class="primary" type="submit">Redefinir senha</button>
+    </form>
     <p id="auth-feedback" class="panel-note" role="status"></p>
-    <div class="study-actions">
+    <button id="auth-recovery-back" class="link-button" type="button" hidden>Voltar para entrar</button>
+    <div id="auth-links" class="study-actions">
+      <button id="auth-recover" class="link-button" type="button">Esqueci minha senha</button>
       <button id="auth-mode" type="button" class="link-button">Criar conta</button>
       <button id="guest-study" type="button" class="link-button">Consultar laboratório</button>
     </div>

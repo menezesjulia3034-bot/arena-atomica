@@ -3,6 +3,11 @@ services:
     build: .
     environment:
       REACAO_PUBLIC_ORIGIN: "${REACAO_PUBLIC_ORIGIN:-}"
+      REACAO_SMTP_HOST: "${REACAO_SMTP_HOST:-}"
+      REACAO_SMTP_PORT: "${REACAO_SMTP_PORT:-465}"
+      REACAO_SMTP_FROM: "${REACAO_SMTP_FROM:-}"
+      REACAO_SMTP_USER: "${REACAO_SMTP_USER:-}"
+      REACAO_SMTP_PASSWORD: "${REACAO_SMTP_PASSWORD:-}"
     ports:
       - "${REACAO_PORT:-8000}:8000"
     volumes:

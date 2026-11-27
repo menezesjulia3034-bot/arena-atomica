@@ -53,7 +53,7 @@ Para verificar o multiplayer, use **duas contas em dois perfis de navegador**. P
 
 ## Próximos passos conhecidos
 
-- **Recuperação de senha:** falta definir o serviço de entrega de e-mail. Não declare que a recuperação funciona até implementar e verificar o envio e o fluxo de redefinição.
+- **Recuperação de senha:** o fluxo foi implementado e testado com envio simulado. Falta configurar o serviço SMTP com TLS e verificar a entrega real. O link dura 30 minutos, é de uso único e a redefinição revoga as sessões da conta.
 - **Ranking, XP, conquistas e desafios:** dependem de regras de negócio. Confirme critérios antes de criar pontuações, recompensas ou competição pública.
 
 Atualize este guia quando mudanças verificadas alterarem o estado, o modelo de dados ou os comandos de retomada.

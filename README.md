@@ -68,6 +68,12 @@ docker compose config --quiet
 
 A suíte cobre contagem regressiva, cancelamento, respostas simultâneas, duplicidade, timeout, privacidade da resposta antes da revelação, reconexão, revisão de duelos antigos e persistência do resultado. Os testes por HTTP também verificam os cookies, a validação do corpo das requisições e o acesso ao histórico. Use duas sessões no navegador para conferir foco, mensagens, efeitos, navegação e responsividade.
 
+## Recuperação de senha
+
+Configure `REACAO_PUBLIC_ORIGIN` com a URL HTTPS pública. Configure também `REACAO_SMTP_HOST`, `REACAO_SMTP_FROM` e, se o serviço exigir autenticação, `REACAO_SMTP_USER` e `REACAO_SMTP_PASSWORD`. Defina `REACAO_SMTP_PORT` se o servidor usar uma porta diferente de 465. A conexão usa TLS implícito. No Docker Compose, esses valores podem ser fornecidos pelo ambiente ou por um `.env` local. Mantenha a senha SMTP fora do repositório.
+
+Depois de configurar o envio, abra **Esqueci minha senha** na tela de entrada. O link vale 30 minutos e só pode ser usado uma vez. A redefinição encerra as sessões abertas da conta. Teste o recebimento do e-mail no serviço escolhido antes de disponibilizar o fluxo.
+
 ## Limitações
 
-Recuperação de senha por e-mail depende de um serviço de entrega ainda não definido. Ranking e recompensas são módulos futuros. Exposição pública ainda exige um proxy HTTPS e avaliação de limites de requisição, retenção de dados e capacidade sob carga.
+Ranking e recompensas são módulos futuros. Exposição pública ainda exige um proxy HTTPS e avaliação de limites de requisição, retenção de dados e capacidade sob carga.
