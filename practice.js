@@ -16,6 +16,7 @@ const practice = (() => {
   const historyPrev=$('training-history-prev');
   const historyNext=$('training-history-next');
   const historyRetry=$('training-history-retry');
+  const historyBack=$('training-history-back');
   let historyPage=1, historyLoad, hasHistory=false;
   let run, version=0, retryAction;
 
@@ -46,7 +47,8 @@ const practice = (() => {
     $('training-history').hidden=true;
     hasHistory=false;
     historyMode.value='';
-    historyRetry.hidden=true;
+    historyRetry.hidden=historyBack.hidden=true;
+    historyBack.onclick=null;
     $('training-history-list').replaceChildren();
     $('training-reset').hidden=true;
     $('training-total').textContent='';
@@ -132,6 +134,7 @@ const practice = (() => {
     historyPage=page;
     historyPrev.disabled=historyNext.disabled=true;
     historyRetry.hidden=true;
+    message();
     historyStatus.textContent='Carregando histórico…';
     $('training-history-list').replaceChildren();
     try {
@@ -148,16 +151,30 @@ const practice = (() => {
 
   async function openResult(id,button) {
     const current=++version;
+    const load=historyLoad;
     button.disabled=true;
     message('Carregando resultado…');
     try {
       const result=await send('/results/'+encodeURIComponent(id));
-      if(current!==version) return;
+      if(current!==version || historyLoad!==load) return;
+      const formWasHidden=form.hidden;
+      const pendingWasHidden=pending.hidden;
       form.hidden=pending.hidden=$('training-history').hidden=true;
       message();
       showResult(result,id);
+      historyBack.hidden=false;
+      historyBack.onclick=()=>{
+        version++;
+        $('training-result').hidden=$('training-reset').hidden=historyBack.hidden=true;
+        form.hidden=formWasHidden;
+        pending.hidden=pendingWasHidden;
+        resume.disabled=false;
+        $('training-history').hidden=false;
+        message();
+        button.focus();
+      };
     } catch(error) {
-      if(current!==version) return;
+      if(current!==version || historyLoad!==load) return;
       message(error.status ? error.message : 'Não foi possível carregar o resultado.',()=>openResult(id,button));
     } finally {
       button.disabled=false;
@@ -277,6 +294,8 @@ const practice = (() => {
     $('training-round').hidden=true;
     $('training-result').hidden=false;
     $('training-reset').hidden=false;
+    historyBack.hidden=true;
+    historyBack.onclick=null;
     $('training-score').textContent=score+' de '+total+' acertos';
     $('training-review').open=false;
     $('training-review').hidden=redo.hidden=!mistakes.length;
