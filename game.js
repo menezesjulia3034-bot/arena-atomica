@@ -85,7 +85,7 @@ $('dashboard-progress-retry').addEventListener('click',refreshDashboardProgress)
 $('dashboard-tab').addEventListener('click',()=>setView('dashboard'));
 $('dashboard-arena').addEventListener('click',()=>setView('arena'));
 $('dashboard-training').addEventListener('click',()=>practice.open());
-$('dashboard-study').addEventListener('click',()=>study.open());
+$('dashboard-study').addEventListener('click',()=>study.resume());
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));
 $('profile-history').addEventListener('click',()=>setView('history'));
@@ -263,6 +263,7 @@ async function refreshDashboardProgress() {
   status.textContent='Carregando progresso…';
   retry.hidden=true;
   progress.hidden=true;
+  $('dashboard-study').textContent='Laboratório de estudos';
   try {
     const response=await fetch('/api/dashboard',{
       signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
@@ -276,6 +277,7 @@ async function refreshDashboardProgress() {
     const {study,training}=await response.json();
     if(!current()) return;
     $('dashboard-lessons').textContent=study.completed+' de '+study.total;
+    if(study.completed>0 && study.completed<study.total) $('dashboard-study').textContent='Continuar estudos';
     $('dashboard-attempts').textContent=training.attempts;
     $('dashboard-hits').textContent=training.questions ? training.hits+' de '+training.questions : '—';
     status.textContent='';
