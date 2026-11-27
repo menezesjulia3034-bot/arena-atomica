@@ -131,6 +131,19 @@ async function loadProfile() {
       metric.append(make('dt',label),make('dd',String(value)));
       return metric;
     }));
+    $('profile-topics').hidden=!data.topics.length;
+    $('profile-topic-rows').replaceChildren(...data.topics.map(({topic,hits,errors,unanswered})=>{
+      const row=make('tr');
+      const heading=make('th');
+      heading.scope='row';
+      const lesson=make('button',topic,'link-button');
+      lesson.type='button';
+      lesson.setAttribute('aria-label','Abrir aula de '+topic);
+      lesson.addEventListener('click',()=>study.open(topic));
+      heading.append(lesson);
+      row.append(heading,...[hits,errors,unanswered].map(value=>make('td',String(value))));
+      return row;
+    }));
     $('profile-status').textContent=matches ? '' : 'Seu desempenho aparece aqui após o primeiro duelo.';
     $('profile-status').hidden=matches>0;
     $('profile-content').hidden=false;
@@ -727,6 +740,7 @@ async function request(action,payload) {
       if(expired) {
         $('profile-content').hidden=true;
         $('profile-account').textContent='';
+        $('profile-topic-rows').replaceChildren();
         if($('history-detail').open) $('history-detail').close();
         if($('instructions').open) $('instructions').close();
         historyLoad?.abort();

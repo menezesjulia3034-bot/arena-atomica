@@ -141,6 +141,9 @@ class DuelTest(unittest.TestCase):
                          (1, 0, 0, 1, 100))
         self.assertEqual((second["wins"], second["losses"], second["points"], second["errors"], second["accuracy"]),
                          (0, 1, 0, 1, 0))
+        topic = next(q[4] for tier in server.QUESTIONS for q in tier if q[3] == match["number"])
+        self.assertEqual(first["topics"], [{"topic": topic, "hits": 1, "errors": 0, "unanswered": 0}])
+        self.assertEqual(second["topics"], [{"topic": topic, "hits": 0, "errors": 1, "unanswered": 0}])
         self.game = server.Game(self.path)
         self.assertEqual(self.game.player_profile(self.first), first)
 

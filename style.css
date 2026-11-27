@@ -267,6 +267,12 @@ body:not([data-screen=result]) .result-effect{display:none}
 .profile-stats dt{color:var(--muted);font-size:12px}
 .profile-stats dd{margin:2px 0 0;color:var(--lime);font:850 20px var(--mono)}
 
+#profile-topics{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+#profile-topics caption{text-align:left;font-weight:800;margin-bottom:8px}
+#profile-topics th,#profile-topics td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}
+#profile-topics th:first-child{text-align:left}
+#profile-topics .link-button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+
 #training-open{margin-top:3px}
 .training-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin-bottom:14px}
 .training-filters label{display:grid;gap:5px;color:var(--muted);font-size:13px;font-weight:750}

@@ -1,5 +1,5 @@
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import closing
 import json
 import os
@@ -350,7 +350,9 @@ class Game:
             profile = db.execute("SELECT name, chemist FROM players WHERE token=?", (token,)).fetchone()
             if profile is None:
                 return None
-            wins = losses = draws = hits = errors = unanswered = 0
+            wins = losses = draws = 0
+            totals = Counter()
+            by_topic = defaultdict(Counter)
             for row in db.execute("""SELECT second, data FROM matches WHERE ended IS NOT NULL
                                       AND (first=? OR second=?)""", (token, token)):
                 match = json.loads(row["data"])
@@ -361,14 +363,21 @@ class Game:
                 draws += int(winner is None)
                 for entry in match["log"]:
                     if entry["correct"][side]:
-                        hits += 1
+                        outcome = "hits"
                     elif entry["choices"][side] is None:
-                        unanswered += 1
+                        outcome = "unanswered"
                     else:
-                        errors += 1
+                        outcome = "errors"
+                    totals[outcome] += 1
+                    by_topic[question(entry["question"])[4]][outcome] += 1
+        hits, errors = totals["hits"], totals["errors"]
+        topics = [{"topic": topic, **{key: counts[key] for key in ("hits", "errors", "unanswered")}}
+                  for topic, counts in sorted(by_topic.items())]
         return {"name": profile["name"], "chemist": profile["chemist"], "wins": wins,
                 "losses": losses, "draws": draws, "points": hits, "errors": errors,
-                "unanswered": unanswered, "accuracy": round(100 * hits / (hits + errors)) if hits + errors else None}
+                "unanswered": totals["unanswered"],
+                "accuracy": round(100 * hits / (hits + errors)) if hits + errors else None,
+                "topics": topics}
 
     def history_result(self, token, match_id):
         with closing(self.connect()) as db:
