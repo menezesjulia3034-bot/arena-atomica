@@ -18,6 +18,7 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from unicodedata import category, normalize
 
 ROOT = Path(__file__).resolve().parent
 QUESTIONS = json.loads((ROOT / "questions.json").read_text(encoding="utf-8"))
@@ -40,6 +41,10 @@ STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/cs
           "/game.js": ("game.js", "text/javascript"), "/arena.js": ("arena.js", "text/javascript"),
           "/practice.js": ("practice.js", "text/javascript"),
           "/study.js": ("study.js", "text/javascript")}
+
+
+def search_name(value):
+    return "".join(char for char in normalize("NFD", (value or "").casefold()) if category(char) != "Mn")
 
 
 def question_for(level, used):
@@ -255,9 +260,10 @@ class Game:
                 "outcome": "Empate" if winner is None else ("Vitória" if winner == side else "Derrota"),
                 "rounds": len(match["log"]), "ended": row["ended"]}
 
-    def history_page(self, token, page, outcome):
+    def history_page(self, token, page, outcome, opponent=""):
         page_size = 10
         with closing(self.connect()) as db:
+            db.create_function("search_name", 1, search_name, deterministic=True)
             rows = db.execute("""
                 WITH duels AS (
                     SELECT *, second=? AS side, json_extract(data, '$.winner') AS winner
@@ -267,8 +273,11 @@ class Game:
                     WHEN winner IS NULL THEN 'draw'
                     WHEN winner=side THEN 'win'
                     ELSE 'loss' END)
+                  AND (?='' OR instr(search_name(json_extract(data, CASE
+                       WHEN side=0 THEN '$.players[1].name' ELSE '$.players[0].name' END)), ?) > 0)
                 ORDER BY ended DESC, id DESC LIMIT ? OFFSET ?
-            """, (token, token, token, outcome, outcome, page_size + 1, (page - 1) * page_size)).fetchall()
+            """, (token, token, token, outcome, outcome, opponent, search_name(opponent),
+                  page_size + 1, (page - 1) * page_size)).fetchall()
         return {"items": [self.history_item(row, json.loads(row["data"]), row["side"])
                           for row in rows[:page_size]], "hasNext": len(rows) > page_size}
 
@@ -573,12 +582,14 @@ class Handler(BaseHTTPRequestHandler):
                 query = parse_qs(self.path.partition("?")[2], max_num_fields=10)
                 page = int(query.get("page", ["1"])[0])
                 outcome = query.get("outcome", [""])[0]
-                if not 1 <= page <= (2**63 - 1) // 10 or outcome not in ("", "win", "loss", "draw"):
+                opponent = query.get("opponent", [""])[0].strip()
+                if (not 1 <= page <= (2**63 - 1) // 10 or outcome not in ("", "win", "loss", "draw")
+                        or len(opponent) > 48 or (opponent and not opponent.isprintable())):
                     raise ValueError
             except ValueError:
-                self.json(400, {"error": "Página ou resultado inválido."})
+                self.json(400, {"error": "Página, resultado ou nome inválido."})
                 return
-            self.json(200, self.server.game.history_page(account["player"], page, outcome))
+            self.json(200, self.server.game.history_page(account["player"], page, outcome, opponent))
         elif route.startswith("/api/history/"):
             account = self.account()
             result = self.server.game.history_result(account["player"], route.removeprefix("/api/history/")) if account else None

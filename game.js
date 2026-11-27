@@ -308,7 +308,7 @@ function renderReviewTopics() {
     make('p','Temas com mais erros nos seus últimos duelos.'),suggestions);
 }
 
-let historyPage=1;
+let historyPage=1, historyOpponent='';
 let historyLoad;
 async function loadHistory(page) {
   historyLoad?.abort();
@@ -325,7 +325,7 @@ async function loadHistory(page) {
   status.textContent='Carregando duelos…';
   renderReviewTopics();
   try {
-    const query=new URLSearchParams({page,outcome:filter});
+    const query=new URLSearchParams({page,outcome:filter,opponent:historyOpponent});
     const response=await fetch('/api/history?'+query,{
       signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
     });
@@ -338,7 +338,7 @@ async function loadHistory(page) {
     const data=await response.json();
     if(controller.signal.aborted || state?.account?.id!==accountId) return;
     if(data.items.length) content.replaceChildren(duelList(data.items));
-    status.textContent=data.items.length ? 'Página '+page : 'Nenhum duelo nesta página.';
+    status.textContent=data.items.length ? 'Página '+page : 'Nenhum duelo encontrado.';
     $('history-prev').disabled=page===1;
     $('history-next').disabled=!data.hasNext;
   } catch {
@@ -349,6 +349,18 @@ async function loadHistory(page) {
   }
 }
 
+$('history-search').addEventListener('submit',event=>{
+  event.preventDefault();
+  historyOpponent=$('history-opponent').value.trim();
+  $('history-clear-search').hidden=!historyOpponent;
+  loadHistory(1);
+});
+$('history-clear-search').addEventListener('click',()=>{
+  historyOpponent=$('history-opponent').value='';
+  $('history-clear-search').hidden=true;
+  loadHistory(1);
+  $('history-opponent').focus();
+});
 $('history-filter').addEventListener('change',()=>loadHistory(1));
 $('history-prev').addEventListener('click',()=>loadHistory(historyPage-1));
 $('history-next').addEventListener('click',()=>loadHistory(historyPage+1));
@@ -699,6 +711,8 @@ async function request(action,payload) {
         $('history-list').replaceChildren();
         $('history-topics').replaceChildren();
         $('history-filter').value='';
+        historyOpponent=$('history-opponent').value='';
+        $('history-clear-search').hidden=true;
         $('dashboard-recent').replaceChildren();
         dashboardProgressLoad?.abort();
         $('dashboard-progress').hidden=true;
