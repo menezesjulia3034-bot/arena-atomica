@@ -20,7 +20,7 @@ Este documento é contexto de trabalho para retomar o projeto em uma sessão nov
 | `arena.js` | Renderização voxel, personagens, cenários, combate e finalizações no Canvas. |
 | `questions.json` | Banco privado do duelo, derivado de `Simulado_P2_90_questoes.pdf`. Tem 90 questões, trinta por dificuldade, com temas e explicações. |
 | `training.json`, `training.py`, `practice.js` | Banco solo privado com 24 exercícios, filtros, validação das respostas, revisão e progresso de treinos concluídos por conta. |
-| `lessons.json`, `study.js` | Laboratório com conceitos e exemplos para os cinco temas do duelo e conclusão de aulas por conta. As recomendações do histórico abrem a aula, que encaminha ao treino apropriado. |
+| `lessons.json`, `study.js` | Laboratório com oito aulas, cobrindo os cinco temas do duelo e três fundamentos relacionados, com conclusão registrada por conta. As recomendações do histórico abrem a aula, que encaminha ao treino apropriado. |
 | `tests/test_duel.py`, `tests/test_http.py` | Regras e persistência do duelo, sessões, validação HTTP, isolamento do histórico e compatibilidade de dados. |
 | `Dockerfile`, `compose.yaml`, `.dockerignore` | Contêiner sem root, lista de arquivos incluídos, volume do SQLite, porta e origem pública. Ao criar um módulo necessário em runtime, confira também essa lista. |
 
@@ -54,7 +54,6 @@ Para verificar o multiplayer, use **duas contas em dois perfis de navegador**. P
 ## Próximos passos conhecidos
 
 - **Recuperação de senha:** falta definir o serviço de entrega de e-mail. Não declare que a recuperação funciona até implementar e verificar o envio e o fluxo de redefinição.
-- **Treino e biblioteca:** Ampliar o currículo do laboratório.
 - **Ranking, XP, conquistas e desafios:** dependem de regras de negócio. Confirme critérios antes de criar pontuações, recompensas ou competição pública.
 
 Atualize este guia quando mudanças verificadas alterarem o estado, o modelo de dados ou os comandos de retomada.

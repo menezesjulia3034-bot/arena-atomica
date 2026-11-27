@@ -23,5 +23,23 @@
     "concept": "Cada nucleotídeo reúne uma base nitrogenada, um açúcar e fosfato. O DNA usa desoxirribose. O RNA usa ribose.",
     "example": "Se uma amostra de DNA de fita dupla tem 24% de adenina, também tem 24% de timina. Os 52% restantes se dividem igualmente entre citosina e guanina, com 26% de cada.",
     "takeaway": "Em DNA de fita dupla com pareamento canônico, A e T aparecem em proporções iguais, assim como C e G."
+  },
+  "Funções orgânicas": {
+    "concept": "O grupo funcional é a parte da molécula que ajuda a prever suas propriedades e reações. Aldeídos, cetonas, ácidos carboxílicos e ésteres contêm uma carbonila (C=O). O que distingue essas funções é o que está ligado ao carbono da carbonila.",
+    "example": "No etanal (CH₃–CHO), o carbono da carbonila está ligado a um hidrogênio, o que caracteriza um aldeído. Na propanona (CH₃–CO–CH₃), ele está ligado a dois carbonos, o que caracteriza uma cetona.",
+    "takeaway": "Ao encontrar C=O, examine as ligações do carbono da carbonila. O mesmo padrão ajuda a identificar ácidos (–C(=O)–OH) e ésteres (–C(=O)–O–R).",
+    "practiceTopic": "Reações orgânicas"
+  },
+  "Polaridade e solubilidade": {
+    "concept": "Uma ligação polar distribui a carga elétrica de forma desigual. Para avaliar a polaridade da molécula inteira, considere também sua geometria. Grupos hidroxila (–OH) podem formar ligações de hidrogênio com a água e favorecer a solubilidade.",
+    "example": "A glicose apresenta várias hidroxilas que interagem com a água. O hexano tem apenas ligações entre carbonos e hidrogênios e praticamente não se dissolve em água.",
+    "takeaway": "Compare as partes polares e apolares da molécula. O efeito de um grupo polar depende também do tamanho e da estrutura do restante da molécula.",
+    "practiceTopic": "Carboidratos"
+  },
+  "Aminoácidos e ligações peptídicas": {
+    "concept": "Nos α-aminoácidos que compõem as proteínas, o carbono α está ligado aos grupos amino e carboxila. A cadeia lateral ligada a esse carbono ajuda a determinar as propriedades do aminoácido.",
+    "example": "Na glicina, a cadeia lateral é um hidrogênio. Na alanina, é um grupo metila (–CH₃). Quando dois aminoácidos se unem por uma ligação peptídica, o carbono do grupo carboxila de um fica ligado ao nitrogênio do grupo amino do outro, formando o trecho –C(=O)–N–.",
+    "takeaway": "Em uma cadeia peptídica, procure o padrão –C(=O)–N– no esqueleto. As cadeias laterais se projetam a partir dos carbonos α.",
+    "practiceTopic": "Bioquímica e proteínas"
   }
 }

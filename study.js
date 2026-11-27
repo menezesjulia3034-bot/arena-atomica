@@ -36,7 +36,10 @@ const study = (() => {
     $('study-concept').textContent=lesson.concept;
     $('study-example').textContent=lesson.example;
     $('study-takeaway').textContent=lesson.takeaway;
-    $('study-practice').hidden=!signedIn || !practiceTopics.has(topic);
+    const practiceTopic=lesson.practiceTopic || topic;
+    const practiceButton=$('study-practice');
+    practiceButton.hidden=!signedIn || !practiceTopics.has(practiceTopic);
+    practiceButton.textContent=practiceTopic===topic ? 'Praticar este assunto' : 'Praticar '+practiceTopic.toLocaleLowerCase('pt-BR');
     const progress=$('study-progress');
     progress.hidden=!signedIn;
     progress.textContent=completed.size+' de '+Object.keys(lessons).length+' aulas concluídas';
@@ -111,7 +114,7 @@ const study = (() => {
   toggle.addEventListener('click',()=>save(select.value,!completed.has(select.value)));
   retry.addEventListener('click',()=>retryAction?.());
   $('study-open').addEventListener('click',()=>open());
-  $('study-practice').addEventListener('click',()=>practice.open(select.value));
+  $('study-practice').addEventListener('click',()=>practice.open(lessons[select.value].practiceTopic || select.value));
   $('study-back').addEventListener('click',()=>setView('arena'));
   return {open,clear};
 })();

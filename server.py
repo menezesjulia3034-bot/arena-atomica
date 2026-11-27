@@ -498,7 +498,7 @@ class Handler(BaseHTTPRequestHandler):
         elif route == "/api/study":
             account = self.account()
             self.json(200, {"lessons": LESSONS,
-                            "practiceTopics": [topic for topic in LESSONS if topic in TRAINING_BANK],
+                            "practiceTopics": list(TRAINING_BANK),
                             "completed": self.server.game.study_progress(account["id"]) if account else []})
         elif route == "/api/training":
             self.training_api("overview")
