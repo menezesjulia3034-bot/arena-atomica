@@ -178,6 +178,7 @@ class HttpTest(unittest.TestCase):
             self.assertEqual([(row["name"], row["position"], row["points"], row["direct"]) for row in first],
                              [("Rosa", 1, 3, 3), ("Marie", 2, 3, 3), ("Davi", 3, 3, 0), ("Ana", 4, 0, 0)])
             self.assertTrue(first[1]["you"])
+            self.assertEqual(first[1]["chemist"], "curie")
             self.assertEqual(ranking("?name=DAVI"), [first[2]])
             own = json.loads(self.request("GET", path + "?name=ROSA", Cookie=cookie)[2])["own"]
             self.assertEqual(own, first[1])

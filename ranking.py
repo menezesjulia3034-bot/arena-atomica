@@ -31,7 +31,8 @@ def comeback(rounds, winner):
 
 def leaderboard(db, viewer, hard_level, since=None, query_name=""):
     matches = db.execute("""
-        SELECT m.first, m.second, m.data, first_player.name AS first_name, second_player.name AS second_name
+        SELECT m.first, m.second, m.data, first_player.name AS first_name, second_player.name AS second_name,
+               first_player.chemist AS first_chemist, second_player.chemist AS second_chemist
         FROM matches AS m
         JOIN accounts AS first_account ON first_account.player=m.first
         JOIN accounts AS second_account ON second_account.player=m.second
@@ -46,11 +47,11 @@ def leaderboard(db, viewer, hard_level, since=None, query_name=""):
         match = json.loads(row["data"])
         winner, rounds = match["winner"], match["log"]
         came_back = comeback(rounds, winner)
-        for side, (token, other, name) in enumerate((
-            (row["first"], row["second"], row["first_name"]),
-            (row["second"], row["first"], row["second_name"]),
+        for side, (token, other, name, chemist) in enumerate((
+            (row["first"], row["second"], row["first_name"], row["first_chemist"]),
+            (row["second"], row["first"], row["second_name"], row["second_chemist"]),
         )):
-            player = players.setdefault(token, {"name": name, "points": 0, "wins": 0, "draws": 0,
+            player = players.setdefault(token, {"name": name, "chemist": chemist, "points": 0, "wins": 0, "draws": 0,
                                                 "losses": 0, "direct": 0, "hardHits": 0, "comebacks": 0})
             points = duel_points(winner, side)
             confrontations[token][other] += points

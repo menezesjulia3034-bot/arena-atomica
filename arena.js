@@ -13,18 +13,9 @@ const arenas = {
   estufa: {name:'Estufa molecular', detail:'Química orgânica', glow:'#a4ec9a', floor:'#2f514d', bg:'#1b373c'},
 };
 
-function createArena(canvas) {
-  const ctx = canvas.getContext('2d');
-  const scenery = document.createElement('canvas');
-  const sceneryCtx = scenery.getContext('2d');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  let theme = 'cristais', roster = ['curie','mendeleev'];
-  let motion = null, knockout = null, width = 0, height = 0, scale = 1, pixelRatio = 1, cacheKey = '';
-  let brush = ctx;
-
-  const project = ([x,y,z]) => [width/2+(x+z*.22)*scale, height*.58+(z*.57-y*.85)*scale];
-
+function createVoxelPainter(project,getBrush) {
   function face(points, color, outline) {
+    const brush=getBrush();
     brush.beginPath();
     points.forEach((point,index) => {
       const [x,y] = project(point);
@@ -55,6 +46,104 @@ function createArena(canvas) {
     });
     face(points,color,outline);
   }
+
+  return {face,box,disc};
+}
+
+function drawChemist({box,disc},id,index,x,z,bob,guard,lean,duck) {
+  const chemist=chemists[id];
+  const side=index ? -1 : 1;
+  const suit=index ? '#fa9d82' : '#72defa';
+  const shade=index ? '#b76376' : '#4679b0';
+  const skin='#efb996';
+  const skinShade='#ce8f78';
+  const torsoX=x+lean;
+  const headY=2.08+bob-duck;
+  disc(x,0,z,.98,.64,'#111a2eab');
+  disc(x,.04,z,.75,.52,suit+'29',suit+'a0');
+  for(const sign of [-1,1]) {
+    box(x+sign*.36,.08,z+.1,.51,.33,.67,'#41516d','#202d43','#17243b');
+    box(x+sign*.31,.4,z,.44,.56-duck*.48,.52,'#586580','#303e5b','#263450');
+  }
+  box(torsoX,.9-duck*.55,z,.97,1.04-duck*.45,.63,'#e8f1fa','#cbd8eb','#8d9fbd');
+  box(torsoX,1.08-duck,z+.33,.19,.72,.055,chemist.color,shade);
+  box(torsoX-side*.31,1.32+bob-duck,z+.37,.16,.17,.07,suit);
+  box(torsoX-side*.66,1.04+bob-duck,z+.04,.4,.74,.47,'#e1ebf9','#a7b7d3','#7a8dab');
+  box(torsoX+side*.65,1.28+bob-duck+guard*.2,z+.38,.39,.34,.38,'#d9e4f3','#a8b9d0','#879abb');
+  box(torsoX+side*(.75+guard*.19),1.35+bob-duck+guard*.28,z+.59,.4,.37,.38,suit,shade,shade);
+
+  box(torsoX,headY-.17,z,.35,.23,.39,skin,skinShade);
+  box(torsoX,headY,z,.8,.69,.69,skin,skinShade,'#bd7e6f');
+  box(torsoX,headY+.56,z-.035,.88,.24,.77,chemist.hair);
+  if(chemist.style==='bun') box(torsoX,headY+.77,z-.2,.4,.27,.38,chemist.hair);
+  if(chemist.style==='beard') box(torsoX,headY-.14,z+.3,.62,.35,.26,chemist.hair);
+  if(chemist.style==='wig' || chemist.style==='bob') {
+    for(const sign of [-1,1]) box(torsoX+sign*.4,headY+.03,z-.02,.22,.54,.65,chemist.hair);
+  }
+  for(const dx of [-.16,.16]) box(torsoX+dx+side*.05,headY+.34,z+.36,.08,.085,.025,'#31273c');
+  box(torsoX+side*.13,headY+.24,z+.39,.15,.11,.11,skin,skinShade);
+}
+
+function drawPodiumChemist(canvas,id,position) {
+  canvas.width=176;
+  canvas.height=176;
+  const ctx=canvas.getContext('2d');
+  const painter=createVoxelPainter(([x,y,z])=>[88+(x+z*.22)*48,168+(z*.57-y*.85)*48],()=>ctx);
+  drawChemist(painter,id,position===2 ? 1 : 0,0,0,0,.45,0,0);
+}
+
+function drawPodiumGlass(canvas,position) {
+  canvas.width=72;
+  canvas.height=72;
+  const ctx=canvas.getContext('2d');
+  const colors=['#d9fc6b','#83eaf1','#d7b7ff'];
+  const color=colors[position-1];
+  const glass=new Path2D();
+  if(position===1) {
+    glass.moveTo(29,13); glass.lineTo(43,13); glass.lineTo(43,30);
+    glass.lineTo(56,53); glass.quadraticCurveTo(59,59,51,60); glass.lineTo(21,60);
+    glass.quadraticCurveTo(13,59,16,53); glass.lineTo(29,30); glass.closePath();
+  } else if(position===2) {
+    glass.moveTo(23,13); glass.lineTo(49,13); glass.lineTo(45,19); glass.lineTo(45,51);
+    glass.arc(36,51,9,0,Math.PI); glass.lineTo(27,19); glass.closePath();
+  } else {
+    glass.moveTo(29,13); glass.lineTo(43,13); glass.lineTo(43,30);
+    glass.bezierCurveTo(63,39,57,61,36,61); glass.bezierCurveTo(15,61,9,39,29,30); glass.closePath();
+  }
+  ctx.fillStyle='#d5eeff30';
+  ctx.fill(glass);
+  ctx.save();
+  ctx.clip(glass);
+  const liquid=ctx.createLinearGradient(0,35,0,65);
+  liquid.addColorStop(0,color);
+  liquid.addColorStop(1,'#39518a');
+  ctx.fillStyle=liquid;
+  ctx.beginPath();
+  ctx.moveTo(12,43); ctx.quadraticCurveTo(26,37,38,45);
+  ctx.quadraticCurveTo(49,50,60,42); ctx.lineTo(63,65); ctx.lineTo(10,65);
+  ctx.fill();
+  ctx.fillStyle='#ffffffb8';
+  for(const [x,y,r] of [[33,49,2],[40,54,3],[37,40,1.5]]) {
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle='#f4f6ff';
+  ctx.lineWidth=2;
+  ctx.stroke(glass);
+}
+
+function createArena(canvas) {
+  const ctx = canvas.getContext('2d');
+  const scenery = document.createElement('canvas');
+  const sceneryCtx = scenery.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let theme = 'cristais', roster = ['curie','mendeleev'];
+  let motion = null, knockout = null, width = 0, height = 0, scale = 1, pixelRatio = 1, cacheKey = '';
+  let brush = ctx;
+
+  const project = ([x,y,z]) => [width/2+(x+z*.22)*scale, height*.58+(z*.57-y*.85)*scale];
+
+  const {face,box,disc}=createVoxelPainter(project,()=>brush);
 
   function crystal(x,z,w,h,color,base=0) {
     face([[x-w,base,z],[x,base+h,z-.12],[x+.24*w,base,z+.35]],color);
@@ -141,38 +230,8 @@ function createArena(canvas) {
     }
   }
 
-  function fighter(id,index,x,z,bob,guard,lean,duck) {
-    const chemist=chemists[id];
-    const side=index ? -1 : 1;
-    const suit=index ? '#fa9d82' : '#72defa';
-    const shade=index ? '#b76376' : '#4679b0';
-    const skin='#efb996';
-    const skinShade='#ce8f78';
-    const torsoX=x+lean;
-    const headY=2.08+bob-duck;
-    disc(x,0,z,.98,.64,'#111a2eab');
-    disc(x,.04,z,.75,.52,suit+'29',suit+'a0');
-    for(const sign of [-1,1]) {
-      box(x+sign*.36,.08,z+.1,.51,.33,.67,'#41516d','#202d43','#17243b');
-      box(x+sign*.31,.4,z,.44,.56-duck*.48,.52,'#586580','#303e5b','#263450');
-    }
-    box(torsoX,.9-duck*.55,z,.97,1.04-duck*.45,.63,'#e8f1fa','#cbd8eb','#8d9fbd');
-    box(torsoX,1.08-duck,z+.33,.19,.72,.055,chemist.color,shade);
-    box(torsoX-side*.31,1.32+bob-duck,z+.37,.16,.17,.07,suit);
-    box(torsoX-side*.66,1.04+bob-duck,z+.04,.4,.74,.47,'#e1ebf9','#a7b7d3','#7a8dab');
-    box(torsoX+side*.65,1.28+bob-duck+guard*.2,z+.38,.39,.34,.38,'#d9e4f3','#a8b9d0','#879abb');
-    box(torsoX+side*(.75+guard*.19),1.35+bob-duck+guard*.28,z+.59,.4,.37,.38,suit,shade,shade);
-
-    box(torsoX,headY-.17,z,.35,.23,.39,skin,skinShade);
-    box(torsoX,headY,z,.8,.69,.69,skin,skinShade,'#bd7e6f');
-    box(torsoX,headY+.56,z-.035,.88,.24,.77,chemist.hair);
-    if(chemist.style==='bun') box(torsoX,headY+.77,z-.2,.4,.27,.38,chemist.hair);
-    if(chemist.style==='beard') box(torsoX,headY-.14,z+.3,.62,.35,.26,chemist.hair);
-    if(chemist.style==='wig' || chemist.style==='bob') {
-      for(const sign of [-1,1]) box(torsoX+sign*.4,headY+.03,z-.02,.22,.54,.65,chemist.hair);
-    }
-    for(const dx of [-.16,.16]) box(torsoX+dx+side*.05,headY+.34,z+.36,.08,.085,.025,'#31273c');
-    box(torsoX+side*.13,headY+.24,z+.39,.15,.11,.11,skin,skinShade);
+  function fighter(...pose) {
+    drawChemist({box,disc},...pose);
   }
 
   function flask(x,y,z,tilt,special,color) {

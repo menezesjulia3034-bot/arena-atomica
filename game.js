@@ -120,6 +120,78 @@ function clearRankingSearch() {
   rankingName=$('ranking-player').value='';
   $('ranking-clear-search').hidden=true;
 }
+function rankingRow(entry,index) {
+  const row=make('li',undefined,'ranking-row');
+  if(entry.you) row.dataset.you='true';
+  row.style.setProperty('--delay',Math.min(index,8)*35+'ms');
+  const details=make('details');
+  const summary=make('summary');
+  const name=make('span',entry.name+(entry.you ? ' (você)' : ''),'ranking-row-name');
+  summary.append(make('span',entry.position+'º','ranking-position'),name,
+    make('strong',entry.points+' pts','ranking-points'));
+  details.append(summary);
+  const stats=make('dl',undefined,'ranking-details');
+  for(const [label,value] of [
+    ['Vitórias',entry.wins],['Empates',entry.draws],['Derrotas',entry.losses],
+    ['Confronto direto',entry.direct],['Acertos difíceis',entry.hardHits],['Viradas',entry.comebacks],
+  ]) {
+    const item=make('div');
+    item.append(make('dt',label),make('dd',String(value)));
+    stats.append(item);
+  }
+  details.append(stats);
+  row.append(details);
+  return row;
+}
+
+function renderRankingPodium(entries,rows) {
+  const podium=$('ranking-podium');
+  const places=$('ranking-podium-places');
+  const groups=[1,2,3].map(position=>entries.flatMap((entry,index)=>entry.position===position ? [{entry,index}] : []));
+  podium.hidden=!groups.some(group=>group.length);
+  places.replaceChildren(...groups.flatMap((group,index)=>{
+    if(!group.length) return [];
+    const position=index+1;
+    const tower=make('div',undefined,'podium-place');
+    tower.dataset.position=position;
+    const occupants=make('div',undefined,'podium-occupants');
+    const visible=group.slice(0,3);
+    for(const {entry,index} of visible) {
+      const chemistId=Object.hasOwn(chemists,entry.chemist) ? entry.chemist : 'curie';
+      const figure=make('button',undefined,'podium-player');
+      figure.type='button';
+      figure.setAttribute('aria-label','Ver desempenho de '+entry.name+' em '+position+'º lugar');
+      figure.title=chemists[chemistId].name;
+      const avatar=make('canvas',undefined,'podium-avatar');
+      avatar.setAttribute('aria-hidden','true');
+      drawPodiumChemist(avatar,chemistId,position);
+      figure.append(make('span',entry.name,'podium-name'),avatar);
+      figure.addEventListener('click',()=>focusRankingRow(rows[index]));
+      occupants.append(figure);
+    }
+    if(group.length>visible.length) {
+      const more=make('button','Ver outros empatados','podium-more');
+      more.type='button';
+      more.addEventListener('click',()=>focusRankingRow(rows[group[visible.length].index]));
+      occupants.append(more);
+    }
+    const base=make('div',undefined,'podium-base');
+    const glass=make('canvas',undefined,'podium-glass');
+    glass.setAttribute('aria-hidden','true');
+    drawPodiumGlass(glass,position);
+    base.append(glass,make('strong',position+'º'));
+    tower.append(occupants,base);
+    return [tower];
+  }));
+}
+
+function focusRankingRow(row) {
+  const details=row.querySelector('details');
+  details.open=true;
+  row.querySelector('summary').focus({preventScroll:true});
+  row.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
 async function loadRanking() {
   if(!state?.authenticated) return;
   rankingLoad?.abort();
@@ -131,6 +203,7 @@ async function loadRanking() {
   const list=$('ranking-list');
   status.textContent='Carregando ranking…';
   list.replaceChildren();
+  renderRankingPodium([],[]);
   $('ranking-own').hidden=true;
   $('ranking-retry').hidden=true;
   try {
@@ -146,15 +219,9 @@ async function loadRanking() {
     if(!response.ok) throw new Error('Ranking indisponível');
     const {entries,own,hasMore}=await response.json();
     if(!current()) return;
-    list.replaceChildren(...entries.map(entry=>{
-      const row=make('li');
-      const player=make('span');
-      player.append(make('strong',entry.position+'º · '+entry.name+(entry.you ? ' (você)' : '')));
-      player.append(make('small',entry.wins+' V · '+entry.draws+' E · '+entry.losses+' D'));
-      player.append(make('small','Desempate: '+entry.direct+' no confronto · '+entry.hardHits+' acertos difíceis · '+entry.comebacks+' viradas'));
-      row.append(player,make('strong',entry.points+' pts'));
-      return row;
-    }));
+    const rows=entries.map(rankingRow);
+    list.replaceChildren(...rows);
+    renderRankingPodium(rankingName ? [] : entries,rows);
     if(!entries.length) {
       status.textContent=rankingName ? 'Nenhum jogador encontrado neste período.' : 'Nenhum duelo concluído neste período.';
     } else {
@@ -818,6 +885,7 @@ async function request(action,payload) {
         historyLoad?.abort();
         rankingLoad?.abort();
         $('ranking-list').replaceChildren();
+        renderRankingPodium([],[]);
         $('ranking-period').value='all';
         clearRankingSearch();
         $('ranking-own').hidden=true;
