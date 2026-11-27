@@ -362,12 +362,12 @@ body:not([data-screen=result]) .result-effect{display:none}
 #ranking-search{margin-bottom:8px}
 #ranking-search .study-actions{align-self:end}
 #ranking-list{display:grid;gap:6px;margin-top:12px}
-#ranking-list .ranking-row{
+#ranking-view .ranking-row{
   display:block;min-width:0;padding:0;border:1px solid #304260;border-radius:9px;
   background:linear-gradient(100deg,#1a2941,#152038);
   animation:ranking-rise .31s ease-out var(--delay) both;
 }
-#ranking-list .ranking-row[data-you]{border-color:#94ad5e}
+#ranking-view .ranking-row[data-you]{border-color:#94ad5e}
 .ranking-row summary{
   list-style:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
   gap:clamp(6px,1.6vw,17px);min-height:48px;padding:5px clamp(8px,1.65vw,19px);cursor:pointer;
@@ -388,7 +388,7 @@ body:not([data-screen=result]) .result-effect{display:none}
 .ranking-details dd{margin:3px 0;font:800 16px var(--mono)}
 @keyframes ranking-rise{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
-  .podium-place,#ranking-list .ranking-row{animation:none}
+  .podium-place,#ranking-view .ranking-row{animation:none}
   .podium-player{transition:none}
   .podium-player:hover,.podium-player:focus-visible{transform:none}
 }

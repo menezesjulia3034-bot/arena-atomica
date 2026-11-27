@@ -62,7 +62,7 @@ function sayError(message='') {
   $('error').hidden=!message;
 }
 
-function setView(next) {
+function setView(next,{focusRanking=false}={}) {
   if(!state?.authenticated && next!=='study') next='auth';
   view=next;
   $('auth-view').hidden=next!=='auth';
@@ -82,7 +82,7 @@ function setView(next) {
   render();
   if(next==='history') loadHistory(1);
   if(next==='dashboard') refreshDashboardProgress();
-  if(next==='ranking') loadRanking();
+  if(next==='ranking') loadRanking({focusOwn:focusRanking});
 }
 $('dashboard-progress-retry').addEventListener('click',refreshDashboardProgress);
 $('dashboard-tab').addEventListener('click',()=>setView('dashboard'));
@@ -91,7 +91,7 @@ $('dashboard-training').addEventListener('click',()=>practice.open());
 $('dashboard-training-history').addEventListener('click',()=>practice.openHistory());
 $('dashboard-study').addEventListener('click',()=>study.resume());
 $('ranking-tab').addEventListener('click',()=>setView('ranking'));
-$('ranking-retry').addEventListener('click',loadRanking);
+$('ranking-retry').addEventListener('click',()=>loadRanking());
 $('ranking-search').addEventListener('submit',event=>{
   event.preventDefault();
   rankingName=$('ranking-player').value.trim();
@@ -103,7 +103,12 @@ $('ranking-clear-search').addEventListener('click',()=>{
   loadRanking();
   $('ranking-player').focus();
 });
-$('ranking-period').addEventListener('change',loadRanking);
+$('ranking-period').addEventListener('change',()=>loadRanking());
+$('result-ranking').addEventListener('click',()=>{
+  $('ranking-period').value='all';
+  clearRankingSearch();
+  setView('ranking',{focusRanking:true});
+});
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));
 $('profile-history').addEventListener('click',()=>setView('history'));
@@ -192,7 +197,7 @@ function focusRankingRow(row) {
   row.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
-async function loadRanking() {
+async function loadRanking({focusOwn=false}={}) {
   if(!state?.authenticated) return;
   rankingLoad?.abort();
   const controller=new AbortController();
@@ -201,10 +206,14 @@ async function loadRanking() {
   const current=()=>!controller.signal.aborted && state?.account?.id===account;
   const status=$('ranking-status');
   const list=$('ranking-list');
+  const jump=$('ranking-find-own');
+  const ownList=$('ranking-own-list');
   status.textContent='Carregando ranking…';
   list.replaceChildren();
   renderRankingPodium([],[]);
-  $('ranking-own').hidden=true;
+  $('ranking-own').hidden=jump.hidden=true;
+  ownList.replaceChildren();
+  jump.onclick=null;
   $('ranking-retry').hidden=true;
   try {
     const query=new URLSearchParams({period:$('ranking-period').value,name:rankingName});
@@ -227,8 +236,18 @@ async function loadRanking() {
     } else {
       status.textContent=hasMore ? 'Mostrando os primeiros 50 resultados. Use a busca para encontrar um jogador.' : '';
     }
+    const ownRow=own ? rankingRow(own,0) : rows.find(row=>row.dataset.you);
+    if(own) ownList.append(ownRow);
     $('ranking-own').hidden=!own;
-    $('ranking-own-summary').textContent=own ? own.position+'º · '+own.points+' pontos' : '';
+    jump.hidden=!ownRow;
+    if(ownRow) jump.onclick=()=>focusRankingRow(ownRow);
+    if(focusOwn && view==='ranking') {
+      if(ownRow) focusRankingRow(ownRow);
+      else {
+        status.textContent='Você ainda não tem posição neste período.';
+        status.focus();
+      }
+    }
   } catch {
     if(!current()) return;
     status.textContent='Não foi possível carregar o ranking.';
@@ -888,7 +907,9 @@ async function request(action,payload) {
         renderRankingPodium([],[]);
         $('ranking-period').value='all';
         clearRankingSearch();
-        $('ranking-own').hidden=true;
+        $('ranking-own').hidden=$('ranking-find-own').hidden=true;
+        $('ranking-own-list').replaceChildren();
+        $('ranking-find-own').onclick=null;
         practice.clear();
         study.clear();
         $('history-list').replaceChildren();
