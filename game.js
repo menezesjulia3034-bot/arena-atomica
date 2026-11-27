@@ -71,15 +71,18 @@ function setView(next) {
   $('dashboard-view').hidden=next!=='dashboard';
   $('history-view').hidden=next!=='history';
   $('profile-view').hidden=next!=='profile';
+  $('ranking-view').hidden=next!=='ranking';
   $('training-view').hidden=next!=='training';
   $('study-view').hidden=next!=='study';
   $('dashboard-tab').setAttribute('aria-pressed',String(next==='dashboard'));
   $('menu-tab').setAttribute('aria-pressed',String(next==='arena'));
   $('history-tab').setAttribute('aria-pressed',String(next==='history'));
   $('profile-tab').setAttribute('aria-pressed',String(next==='profile'));
+  $('ranking-tab').setAttribute('aria-pressed',String(next==='ranking'));
   render();
   if(next==='history') loadHistory(1);
   if(next==='dashboard') refreshDashboardProgress();
+  if(next==='ranking') loadRanking();
 }
 $('dashboard-progress-retry').addEventListener('click',refreshDashboardProgress);
 $('dashboard-tab').addEventListener('click',()=>setView('dashboard'));
@@ -87,6 +90,8 @@ $('dashboard-arena').addEventListener('click',()=>setView('arena'));
 $('dashboard-training').addEventListener('click',()=>practice.open());
 $('dashboard-training-history').addEventListener('click',()=>practice.openHistory());
 $('dashboard-study').addEventListener('click',()=>study.resume());
+$('ranking-tab').addEventListener('click',()=>setView('ranking'));
+$('ranking-retry').addEventListener('click',loadRanking);
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));
 $('profile-history').addEventListener('click',()=>setView('history'));
@@ -96,6 +101,51 @@ $('profile-tab').addEventListener('click',()=>{
   loadProfile();
 });
 $('profile-retry').addEventListener('click',loadProfile);
+
+let rankingLoad;
+async function loadRanking() {
+  if(!state?.authenticated) return;
+  rankingLoad?.abort();
+  const controller=new AbortController();
+  rankingLoad=controller;
+  const account=state.account.id;
+  const current=()=>!controller.signal.aborted && state?.account?.id===account;
+  const status=$('ranking-status');
+  const list=$('ranking-list');
+  status.textContent='Carregando ranking…';
+  list.replaceChildren();
+  $('ranking-own').hidden=true;
+  $('ranking-retry').hidden=true;
+  try {
+    const response=await fetch('/api/ranking',{
+      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
+    });
+    if(!current()) return;
+    if(response.status===401) {
+      await poll();
+      return;
+    }
+    if(!response.ok) throw new Error('Ranking indisponível');
+    const {entries,own}=await response.json();
+    if(!current()) return;
+    list.replaceChildren(...entries.map(entry=>{
+      const row=make('li');
+      const player=make('span');
+      player.append(make('strong',entry.position+'º · '+entry.name+(entry.you ? ' (você)' : '')));
+      player.append(make('small',entry.wins+' V · '+entry.draws+' E · '+entry.losses+' D'));
+      player.append(make('small','Desempate: '+entry.direct+' no confronto · '+entry.hardHits+' acertos difíceis · '+entry.comebacks+' viradas'));
+      row.append(player,make('strong',entry.points+' pts'));
+      return row;
+    }));
+    status.textContent=entries.length ? '' : 'O ranking aparecerá depois do primeiro duelo concluído.';
+    $('ranking-own').hidden=!own;
+    $('ranking-own-summary').textContent=own ? own.position+'º · '+own.points+' pontos' : '';
+  } catch {
+    if(!current()) return;
+    status.textContent='Não foi possível carregar o ranking.';
+    $('ranking-retry').hidden=false;
+  }
+}
 
 let profileLoad;
 async function loadProfile() {
@@ -665,8 +715,8 @@ function render() {
   const screen=finished ? 'result' : playing ? 'battle' : 'lobby';
   document.body.dataset.screen=view==='arena' ? screen : view;
   $('menu-tab').textContent=finished ? 'Resultado' : playing ? 'Arena' : 'Lobby';
-  $('eyebrow').textContent=view==='study' || view==='training' ? 'LABORATÓRIO' : view==='dashboard' ? 'PAINEL' : view==='profile' ? 'PERFIL' : view==='history' ? 'HISTÓRICO' : finished ? 'DUELO ENCERRADO' : 'DUELO ONLINE / 1 × 1';
-  $('subtitle').textContent=view==='study' ? 'Revise conceitos com exemplos e exercícios.' : view==='training' ? 'Pratique por assunto e revise no seu ritmo.' : view==='dashboard' ? 'Acesse seus duelos e atividades de estudo.' : view==='profile' ? 'Seu desempenho nos duelos concluídos.' : view==='history' ? 'Acompanhe seus duelos encerrados.' : finished ?
+  $('eyebrow').textContent=view==='study' || view==='training' ? 'LABORATÓRIO' : view==='dashboard' ? 'PAINEL' : view==='profile' ? 'PERFIL' : view==='history' ? 'HISTÓRICO' : view==='ranking' ? 'CLASSIFICAÇÃO' : finished ? 'DUELO ENCERRADO' : 'DUELO ONLINE / 1 × 1';
+  $('subtitle').textContent=view==='study' ? 'Revise conceitos com exemplos e exercícios.' : view==='training' ? 'Pratique por assunto e revise no seu ritmo.' : view==='dashboard' ? 'Acesse seus duelos e atividades de estudo.' : view==='profile' ? 'Seu desempenho nos duelos concluídos.' : view==='history' ? 'Acompanhe seus duelos encerrados.' : view==='ranking' ? 'Confira os resultados dos duelos entre jogadores.' : finished ?
     'Confira seu desempenho e revise as questões.' : playing ?
       'Cada acerto vale um ponto. A vida decide o duelo.' : 'Escolha seu químico, fique pronto e desafie outro jogador.';
   $('lobby').hidden=playing;
@@ -744,6 +794,9 @@ async function request(action,payload) {
         if($('history-detail').open) $('history-detail').close();
         if($('instructions').open) $('instructions').close();
         historyLoad?.abort();
+        rankingLoad?.abort();
+        $('ranking-list').replaceChildren();
+        $('ranking-own').hidden=true;
         practice.clear();
         study.clear();
         $('history-list').replaceChildren();

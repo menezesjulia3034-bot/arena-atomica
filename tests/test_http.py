@@ -144,6 +144,54 @@ class HttpTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in history(marie, "?since=12&outcome=draw&opponent=julia")["items"]], ["draw"])
         self.assertEqual(history(other), {"items": [], "hasNext": False})
 
+    def test_ranking_scores_and_applies_all_tiebreaks(self):
+        path = "/api/ranking"
+        cookie = self.session("marie@example.com", "Marie")
+        for name in ("Rosa", "Davi", "Ana"):
+            self.session(name.lower() + "@example.com", name)
+        self.assertEqual(self.request("GET", path)[0], 401)
+        with closing(self.app.game.connect()) as db:
+            players = {row["name"]: row["player"] for row in db.execute(
+                "SELECT name, player FROM accounts JOIN players ON player=token"
+            )}
+
+            def duel(id, first, second, winner, rounds=(), ended=1):
+                db.execute("INSERT INTO matches VALUES (?, ?, ?, ?, ?)",
+                           (id, players[first], players[second], json.dumps({"winner": winner, "log": rounds, "phase": "countdown",
+                                                                 "round": 1, "deadline": 10**12, "id": id}), ended))
+
+            def ranking():
+                status, _, body = self.request("GET", path, Cookie=cookie)
+                self.assertEqual(status, 200)
+                entries = json.loads(body)["entries"]
+                self.assertFalse(any("token" in item or "email" in item for item in entries))
+                return entries
+
+            hard = {"question": "3:0", "correct": [True, False]}
+            duel("one", "Marie", "Rosa", 0)
+            duel("two", "Rosa", "Davi", 0, [hard])
+            duel("three", "Davi", "Ana", 0, [hard])
+            duel("active", "Ana", "Marie", 0, ended=None)
+            first = ranking()
+            self.assertEqual([(row["name"], row["position"], row["points"], row["direct"]) for row in first],
+                             [("Rosa", 1, 3, 3), ("Marie", 2, 3, 3), ("Davi", 3, 3, 0), ("Ana", 4, 0, 0)])
+            self.assertTrue(first[1]["you"])
+
+            db.execute("DELETE FROM matches")
+            comeback = [
+                {"question": "1:0", "correct": [False, True], "damaged": 0, "damage": 25},
+                {"question": "1:1", "correct": [True, False], "damaged": 1, "damage": 25},
+            ]
+            duel("one", "Marie", "Rosa", 0, comeback)
+            duel("two", "Rosa", "Davi", 0)
+            duel("three", "Davi", "Marie", 0)
+            duel("draw", "Ana", "Rosa", None)
+            # A draw changes Rosa's total, so remove it after checking the point value.
+            self.assertEqual(ranking()[0]["points"], 4)
+            db.execute("DELETE FROM matches WHERE id='draw'")
+            self.assertEqual([(row["name"], row["position"], row["comebacks"]) for row in ranking()],
+                             [("Marie", 1, 1), ("Davi", 2, 0), ("Rosa", 2, 0)])
+
     def test_training_scores_on_server_and_persists_once_per_account(self):
         path = "/api/training"
         cookie = self.session("marie@example.com")

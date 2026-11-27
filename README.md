@@ -26,6 +26,10 @@ Abra `http://localhost:8000`. Para testar um duelo local, use duas contas em per
 4. Vence quem derrubar o oponente ou terminar a décima rodada com mais vida. Vidas iguais dão empate. A pontuação serve para acompanhar o desempenho no quiz.
 5. Consulte as explicações em **O que você aprendeu?**. O histórico exibe os duelos em páginas de dez, com filtro por resultado, busca pelo nome do adversário, filtro por período, detalhes das partidas e sugestões de revisão a partir dos erros recentes. **Jogar novamente** volta à fila geral. Em **Perfil**, edite seu nome de exibição e consulte o total de duelos, pontos, precisão e acertos, erros e questões em branco por assunto. Clique em um assunto para abrir a aula correspondente.
 
+## Ranking de duelos
+
+Entre na conta e abra **Ranking**. A classificação considera os duelos concluídos entre contas. Vitória vale 3 pontos, empate vale 1 e derrota vale 0. Os desempates usam, em ordem, os pontos em confrontos diretos entre os empatados na pontuação geral, os acertos em questões difíceis e as vitórias após ficar pelo menos 25 PV atrás. Se a igualdade persistir, os jogadores dividem a posição. A lista mostra até 50 jogadores e informa a sua posição quando ela fica fora da lista.
+
 ## Contas e dados antigos
 
 Cadastre um nome de exibição, e-mail e senha com pelo menos 12 caracteres. Use o mesmo e-mail e senha em outro navegador para abrir o mesmo perfil. Cada sessão dura até 30 dias e pode ser encerrada pelo perfil. A senha é derivada com scrypt e sal aleatório. A consulta pública de estado não cria jogadores.
@@ -76,4 +80,4 @@ Depois de configurar o envio, abra **Esqueci minha senha** na tela de entrada. O
 
 ## Limitações
 
-Ranking e recompensas são módulos futuros. Exposição pública ainda exige um proxy HTTPS e avaliação de limites de requisição, retenção de dados e capacidade sob carga.
+XP, conquistas e desafios são módulos futuros. Exposição pública ainda exige um proxy HTTPS e avaliação de limites de requisição, retenção de dados e capacidade sob carga.

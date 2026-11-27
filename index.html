@@ -14,7 +14,7 @@
 <header class="top">
   <div class="top-inner">
     <a class="brand" href="/" aria-label="Reação, início"><span class="logo" aria-hidden="true">⚗</span>REAÇÃO<span class="accent">!</span></a>
-    <nav id="account-nav" aria-label="Menu principal" hidden><button id="dashboard-tab" aria-pressed="false">Painel</button><button id="menu-tab" aria-pressed="true">Lobby</button><button id="history-tab" aria-pressed="false">Histórico</button><button id="profile-tab" aria-pressed="false" disabled>Perfil</button></nav>
+    <nav id="account-nav" aria-label="Menu principal" hidden><button id="dashboard-tab" aria-pressed="false">Painel</button><button id="menu-tab" aria-pressed="true">Lobby</button><button id="history-tab" aria-pressed="false">Histórico</button><button id="profile-tab" aria-pressed="false" disabled>Perfil</button><button id="ranking-tab" aria-pressed="false">Ranking</button></nav>
     <button type="button" id="how" class="link-button" disabled>Como jogar</button>
     <span class="online" id="online" role="status">Conectando…</span>
   </div>
@@ -177,6 +177,26 @@
       <button type="button" id="history-next" class="link-button" disabled>Próxima</button>
     </div>
     <div id="history-topics"></div>
+  </section>
+  <section class="panel history" id="ranking-view" hidden aria-labelledby="ranking-title">
+    <h2 id="ranking-title">Ranking de duelos</h2>
+    <p class="panel-note">Vitória vale 3 pontos. Empate vale 1. Derrota vale 0.</p>
+    <details>
+      <summary>Critérios de desempate</summary>
+      <ol>
+        <li>Pontos nos confrontos entre jogadores empatados na pontuação geral.</li>
+        <li>Acertos em questões difíceis.</li>
+        <li>Vitórias depois de ficar pelo menos 25 PV atrás.</li>
+      </ol>
+      <p>Se a igualdade persistir, os jogadores dividem a posição.</p>
+    </details>
+    <p id="ranking-status" class="panel-note" role="status"></p>
+    <button id="ranking-retry" type="button" class="link-button" hidden>Tentar novamente</button>
+    <ul id="ranking-list"></ul>
+    <section id="ranking-own" hidden aria-labelledby="ranking-own-title">
+      <h3 id="ranking-own-title">Sua posição</h3>
+      <p id="ranking-own-summary"></p>
+    </section>
   </section>
   <section class="panel profile" id="profile-view" hidden aria-labelledby="profile-title">
     <h2 id="profile-title">Meu perfil</h2>

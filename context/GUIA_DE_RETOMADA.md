@@ -54,6 +54,6 @@ Para verificar o multiplayer, use **duas contas em dois perfis de navegador**. P
 ## Próximos passos conhecidos
 
 - **Recuperação de senha:** o fluxo foi implementado e testado com envio simulado. Falta configurar o serviço SMTP com TLS e verificar a entrega real. O link dura 30 minutos, é de uso único e a redefinição revoga as sessões da conta.
-- **Ranking, XP, conquistas e desafios:** dependem de regras de negócio. Confirme critérios antes de criar pontuações, recompensas ou competição pública.
+- **XP, conquistas e desafios:** confirme os critérios antes de criar recompensas. O ranking já usa vitória/empate/derrota (3/1/0), confronto direto, acertos difíceis e viradas de pelo menos 25 PV, nessa ordem. Empate completo divide a posição.
 
 Atualize este guia quando mudanças verificadas alterarem o estado, o modelo de dados ou os comandos de retomada.

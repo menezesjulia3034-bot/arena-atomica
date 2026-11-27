@@ -223,7 +223,7 @@ dialog li+li{margin-top:7px}
   .top-inner{height:auto;display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:7px 0}
   .brand{grid-area:1/1}
   .online{grid-area:1/2}
-  nav{grid-area:2/1}
+  nav{grid-area:2/1;flex-wrap:wrap;height:auto}
   #how{grid-area:2/2}
 }
 

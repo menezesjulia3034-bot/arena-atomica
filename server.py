@@ -13,6 +13,7 @@ from threading import BoundedSemaphore, Lock, Thread
 from email.message import EmailMessage
 
 from accounts import Accounts, SESSION_SECONDS, normalized_email, utf8_length, valid_display_name
+from ranking import leaderboard
 from training import BANK as TRAINING_BANK, HISTORY_PAGE_SIZE, Training
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -572,6 +573,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
             else:
                 self.respond(200, json.dumps(profile).encode("utf-8"), "application/json")
+        elif route == "/api/ranking":
+            account = self.account()
+            if account is None:
+                self.json(401, {"error": "Entre na sua conta para ver o ranking."})
+                return
+            with closing(self.server.game.connect()) as db:
+                ranking = leaderboard(db, account["player"], len(QUESTIONS))
+            self.json(200, ranking)
         elif route == "/api/dashboard":
             account = self.account()
             if account is None:
