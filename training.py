@@ -45,19 +45,23 @@ class Training:
         with closing(connect()) as db:
             db.executescript(SCHEMA)
 
+    @staticmethod
+    def totals(db, account):
+        return dict(db.execute("""
+            SELECT COUNT(*) AS attempts, COALESCE(SUM(hits), 0) AS hits,
+                   COALESCE(SUM(total), 0) AS questions
+            FROM training_attempts WHERE account=? AND finished IS NOT NULL
+        """, (account,)).fetchone())
+
     def overview(self, account):
         with closing(self.connect()) as db:
-            totals = db.execute("""
-                SELECT COUNT(*) AS attempts, COALESCE(SUM(hits), 0) AS hits,
-                       COALESCE(SUM(total), 0) AS questions
-                FROM training_attempts WHERE account=? AND finished IS NOT NULL
-            """, (account,)).fetchone()
+            totals = self.totals(db, account)
             recent = db.execute("""
                 SELECT id, topic, difficulty, hits, total, finished
                 FROM training_attempts WHERE account=? AND finished IS NOT NULL
                 ORDER BY finished DESC, id DESC LIMIT 10
             """, (account,)).fetchall()
-        return {"topics": list(BANK), "progress": dict(totals), "recent": [dict(row) for row in recent]}
+        return {"topics": list(BANK), "progress": totals, "recent": [dict(row) for row in recent]}
 
     def result(self, account, attempt):
         with closing(self.connect()) as db:

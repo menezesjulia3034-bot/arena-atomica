@@ -92,6 +92,7 @@ const study = (() => {
       const response=await request;
       if(response.status===401) await poll();
       if(!response.ok) throw new Error();
+      refreshDashboardProgress();
       if(current!==version) return;
       if(done) completed.add(topic);
       else completed.delete(topic);

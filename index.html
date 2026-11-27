@@ -125,6 +125,16 @@
       <button type="button" id="dashboard-training" class="link-button">Treinar sozinho</button>
       <button type="button" id="dashboard-study" class="link-button">Laboratório de estudos</button>
     </div>
+    <section aria-labelledby="dashboard-progress-title">
+      <h3 id="dashboard-progress-title">Meu progresso</h3>
+      <p id="dashboard-progress-status" class="panel-note" role="status"></p>
+      <button id="dashboard-progress-retry" class="link-button" type="button" hidden>Tentar novamente</button>
+      <dl id="dashboard-progress" class="profile-stats" hidden>
+        <div><dt>Aulas concluídas</dt><dd id="dashboard-lessons"></dd></div>
+        <div><dt>Treinos concluídos</dt><dd id="dashboard-attempts"></dd></div>
+        <div><dt>Acertos no treino</dt><dd id="dashboard-hits"></dd></div>
+      </dl>
+    </section>
     <div id="dashboard-recent"></div>
   </section>
   <section class="panel history" id="history-view" hidden aria-labelledby="history-title">

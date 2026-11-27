@@ -79,7 +79,9 @@ function setView(next) {
   $('profile-tab').setAttribute('aria-pressed',String(next==='profile'));
   render();
   if(next==='history') loadHistory(1);
+  if(next==='dashboard') refreshDashboardProgress();
 }
+$('dashboard-progress-retry').addEventListener('click',refreshDashboardProgress);
 $('dashboard-tab').addEventListener('click',()=>setView('dashboard'));
 $('dashboard-arena').addEventListener('click',()=>setView('arena'));
 $('dashboard-training').addEventListener('click',()=>practice.open());
@@ -244,6 +246,45 @@ function renderDashboard() {
   $('dashboard-name').textContent='Olá, '+state.profile.name+'!';
   $('dashboard-recent').replaceChildren(make('h3','Duelos recentes'),
     recent.length ? duelList(recent) : make('p','Seus duelos concluídos aparecerão aqui.','panel-note'));
+}
+
+let dashboardProgressLoad;
+async function refreshDashboardProgress() {
+  if(view!=='dashboard' || !state?.authenticated) return;
+  dashboardProgressLoad?.abort();
+  const controller=new AbortController();
+  dashboardProgressLoad=controller;
+  const accountId=state.account.id;
+  const status=$('dashboard-progress-status');
+  const retry=$('dashboard-progress-retry');
+  const progress=$('dashboard-progress');
+  const current=()=>!controller.signal.aborted && state?.account?.id===accountId;
+
+  status.textContent='Carregando progresso…';
+  retry.hidden=true;
+  progress.hidden=true;
+  try {
+    const response=await fetch('/api/dashboard',{
+      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
+    });
+    if(!current()) return;
+    if(response.status===401) {
+      await poll();
+      return;
+    }
+    if(!response.ok) throw new Error('Progresso indisponível');
+    const {study,training}=await response.json();
+    if(!current()) return;
+    $('dashboard-lessons').textContent=study.completed+' de '+study.total;
+    $('dashboard-attempts').textContent=training.attempts;
+    $('dashboard-hits').textContent=training.questions ? training.hits+' de '+training.questions : '—';
+    status.textContent='';
+    progress.hidden=false;
+  } catch {
+    if(!current()) return;
+    status.textContent='Não foi possível carregar seu progresso.';
+    retry.hidden=false;
+  }
 }
 
 function renderReviewTopics() {
@@ -656,6 +697,8 @@ async function request(action,payload) {
         $('history-topics').replaceChildren();
         $('history-filter').value='';
         $('dashboard-recent').replaceChildren();
+        dashboardProgressLoad?.abort();
+        $('dashboard-progress').hidden=true;
         lastDashboard='';
       }
       if(expired || view!=='study') setView('auth');

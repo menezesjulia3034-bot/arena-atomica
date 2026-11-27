@@ -495,6 +495,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
             else:
                 self.respond(200, json.dumps(profile).encode("utf-8"), "application/json")
+        elif route == "/api/dashboard":
+            account = self.account()
+            if account is None:
+                self.json(401, {"error": "Entre na sua conta para ver seu progresso."})
+                return
+            game = self.server.game
+            with closing(game.connect()) as db:
+                training = game.training.totals(db, account["id"])
+            self.json(200, {"training": training,
+                            "study": {"completed": len(game.study_progress(account["id"])), "total": len(LESSONS)}})
         elif route == "/api/study":
             account = self.account()
             self.json(200, {"lessons": LESSONS,

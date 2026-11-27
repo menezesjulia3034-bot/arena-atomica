@@ -135,6 +135,7 @@ const practice = (() => {
       message('Conferindo resposta…');
       try {
         const data=await send('/answer',{id:run.id,index,choice});
+        if(!data.next) refreshDashboardProgress();
         if(current!==version) return;
         message();
         buttons[choice].classList.add('selected');

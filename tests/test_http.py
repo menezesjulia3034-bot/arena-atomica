@@ -175,6 +175,12 @@ class HttpTest(unittest.TestCase):
         self.app.game = server.Game(self.app.game.path)
         self.assertEqual(progress(second), {"attempts": 1, "hits": hits, "questions": 2})
         self.assertEqual(progress(other), {"attempts": 0, "hits": 0, "questions": 0})
+        dashboard = "/api/dashboard"
+        self.assertEqual(self.request("GET", dashboard)[0], 401)
+        for session in (second, other):
+            status, _, body = self.request("GET", dashboard, Cookie=session)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["training"], progress(session))
 
     def test_exam_delays_feedback_and_saves_private_review(self):
         base = "/api/training"
@@ -240,6 +246,10 @@ class HttpTest(unittest.TestCase):
         second = headers["Set-Cookie"].split(";")[0]
         self.app.game = server.Game(self.app.game.path)
         self.assertEqual(study(Cookie=second)["completed"], [topic])
+        for session, count in ((second, 1), (other, 0)):
+            status, _, body = self.request("GET", "/api/dashboard", Cookie=session)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["study"], {"completed": count, "total": len(guest["lessons"])})
         self.assertEqual(study(Cookie=other), guest)
         self.assertEqual(study(), guest)
         for _ in range(2):

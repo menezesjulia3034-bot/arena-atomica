@@ -24,7 +24,7 @@ Este documento é contexto de trabalho para retomar o projeto em uma sessão nov
 | `tests/test_duel.py`, `tests/test_http.py` | Regras e persistência do duelo, sessões, validação HTTP, isolamento do histórico e compatibilidade de dados. |
 | `Dockerfile`, `compose.yaml`, `.dockerignore` | Contêiner sem root, lista de arquivos incluídos, volume do SQLite, porta e origem pública. Ao criar um módulo necessário em runtime, confira também essa lista. |
 
-O painel pós-login exibe até três duelos recentes e dá acesso à arena, ao treino e ao laboratório. O perfil permite editar o nome de exibição e apresenta estatísticas reais de duelos concluídos e o último químico escolhido. O histórico exibe dez duelos por página, filtra por resultado, abre detalhes privados e sugere temas com base nos erros marcados nos dez duelos mais recentes. O laboratório pode ser consultado como visitante. Duelos, treino, perfil e histórico exigem conta.
+O painel pós-login exibe até três duelos recentes, o progresso de aulas e treino solo e atalhos para a arena, o treino e o laboratório. O perfil permite editar o nome de exibição e apresenta estatísticas reais de duelos concluídos e o último químico escolhido. O histórico exibe dez duelos por página, filtra por resultado, abre detalhes privados e sugere temas com base nos erros marcados nos dez duelos mais recentes. O laboratório pode ser consultado como visitante. Duelos, treino, perfil e histórico exigem conta.
 
 ## Invariantes a preservar
 

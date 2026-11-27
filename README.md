@@ -34,6 +34,8 @@ No cadastro, **Transferir os duelos do perfil antigo deste navegador** aparece s
 
 ## Laboratório e treino solo
 
+O painel pós-login mostra quantas aulas e treinos você concluiu e quantas questões acertou no treino solo.
+
 Abra **Laboratório de estudos** no lobby ou clique em um tema recomendado no histórico. O laboratório oferece oito aulas com conceitos e exemplos. Além dos cinco temas do Simulado P2, você pode revisar funções orgânicas, polaridade e solubilidade e ligações peptídicas. As aulas também ficam disponíveis para visitantes. Ao entrar na conta, use **Marcar como concluída** para acompanhar seu progresso e **Desmarcar conclusão** para desfazer a marcação. O botão **Praticar** abre o treino do assunto correspondente ou de um tema relacionado. Também é possível entrar pelo botão **Treinar sozinho**.
 
 O banco solo tem 24 questões autorais, organizadas por assunto e dificuldade. No treino por assunto, cada resposta traz uma explicação. O modo **Simulado** sorteia uma questão por assunto na dificuldade escolhida e mostra o resultado e a revisão de erros ao final. O servidor corrige as respostas e salva os resultados na conta. Reabra a revisão de qualquer um dos dez treinos mais recentes, inclusive em outro navegador.
