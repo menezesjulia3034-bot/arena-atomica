@@ -241,12 +241,13 @@ function duelList(items) {
 
 function renderDashboard() {
   const recent=state.history.slice(0,3);
-  const signature=JSON.stringify([state.account.id,state.profile.name,recent]);
+  const signature=JSON.stringify([state.account.id,state.profile.name,recent,state.reviewTopics]);
   if(signature===lastDashboard) return;
   lastDashboard=signature;
   $('dashboard-name').textContent='Olá, '+state.profile.name+'!';
   $('dashboard-recent').replaceChildren(make('h3','Duelos recentes'),
     recent.length ? duelList(recent) : make('p','Seus duelos concluídos aparecerão aqui.','panel-note'));
+  renderReviewTopics($('dashboard-topics'));
 }
 
 let dashboardProgressLoad;
@@ -290,9 +291,8 @@ async function refreshDashboardProgress() {
   }
 }
 
-function renderReviewTopics() {
+function renderReviewTopics(content) {
   const topics=state?.reviewTopics || [];
-  const content=$('history-topics');
   if(!topics.length) {
     content.replaceChildren();
     return;
@@ -323,7 +323,7 @@ async function loadHistory(page) {
   $('history-retry').hidden=true;
   content.replaceChildren();
   status.textContent='Carregando duelos…';
-  renderReviewTopics();
+  renderReviewTopics($('history-topics'));
   try {
     const query=new URLSearchParams({page,outcome:filter,...historySearch});
     const response=await fetch('/api/history?'+query,{
@@ -737,6 +737,7 @@ async function request(action,payload) {
         $('history-filter').value='';
         clearHistorySearch();
         $('dashboard-recent').replaceChildren();
+        $('dashboard-topics').replaceChildren();
         dashboardProgressLoad?.abort();
         $('dashboard-progress').hidden=true;
         lastDashboard='';

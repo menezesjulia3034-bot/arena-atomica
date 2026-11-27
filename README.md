@@ -34,7 +34,7 @@ No cadastro, **Transferir os duelos do perfil antigo deste navegador** aparece s
 
 ## Laboratório e treino solo
 
-O painel pós-login mostra quantas aulas e treinos você concluiu e quantas questões acertou no treino solo.
+O painel pós-login mostra quantas aulas e treinos você concluiu e quantas questões acertou no treino solo. As **Sugestões de revisão** levam direto às aulas dos temas em que você mais errou nos duelos recentes.
 
 Abra **Laboratório de estudos** no lobby ou clique em um tema recomendado no histórico. O laboratório oferece oito aulas com conceitos e exemplos. Além dos cinco temas do Simulado P2, você pode revisar funções orgânicas, polaridade e solubilidade e ligações peptídicas. As aulas também ficam disponíveis para visitantes. Ao entrar na conta, use **Marcar como concluída** para acompanhar seu progresso e **Desmarcar conclusão** para desfazer a marcação. O atalho **Continuar estudos** no painel abre a primeira aula pendente. Dentro do laboratório, **Próxima aula pendente** avança para outro assunto ainda em aberto. O botão **Praticar** abre o treino do assunto correspondente ou de um tema relacionado. Também é possível entrar pelo botão **Treinar sozinho**.
 
