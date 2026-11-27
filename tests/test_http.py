@@ -150,6 +150,7 @@ class HttpTest(unittest.TestCase):
         for name in ("Rosa", "Davi", "Ana"):
             self.session(name.lower() + "@example.com", name)
         self.assertEqual(self.request("GET", path)[0], 401)
+        self.assertEqual(self.request("GET", path+"?period=365", Cookie=cookie)[0], 400)
         with closing(self.app.game.connect()) as db:
             players = {row["name"]: row["player"] for row in db.execute(
                 "SELECT name, player FROM accounts JOIN players ON player=token"
@@ -160,8 +161,8 @@ class HttpTest(unittest.TestCase):
                            (id, players[first], players[second], json.dumps({"winner": winner, "log": rounds, "phase": "countdown",
                                                                  "round": 1, "deadline": 10**12, "id": id}), ended))
 
-            def ranking():
-                status, _, body = self.request("GET", path, Cookie=cookie)
+            def ranking(query=""):
+                status, _, body = self.request("GET", path + query, Cookie=cookie)
                 self.assertEqual(status, 200)
                 entries = json.loads(body)["entries"]
                 self.assertFalse(any("token" in item or "email" in item for item in entries))
@@ -191,6 +192,16 @@ class HttpTest(unittest.TestCase):
             db.execute("DELETE FROM matches WHERE id='draw'")
             self.assertEqual([(row["name"], row["position"], row["comebacks"]) for row in ranking()],
                              [("Marie", 1, 1), ("Davi", 2, 0), ("Rosa", 2, 0)])
+            now = server.time.time()
+            duel("week", "Davi", "Ana", 0, ended=now - 6 * 86400)
+            duel("month", "Rosa", "Davi", None, ended=now - 29 * 86400)
+            recent = ranking("?period=7")
+            self.assertEqual([(row["name"], row["points"]) for row in recent], [("Davi", 3), ("Ana", 0)])
+            month = ranking("?period=30")
+            self.assertEqual([(row["name"], row["points"]) for row in month],
+                             [("Davi", 4), ("Rosa", 1), ("Ana", 0)])
+            self.assertEqual(len(ranking()), 4)
+
 
     def test_training_scores_on_server_and_persists_once_per_account(self):
         path = "/api/training"

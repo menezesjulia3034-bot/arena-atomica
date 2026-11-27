@@ -578,8 +578,16 @@ class Handler(BaseHTTPRequestHandler):
             if account is None:
                 self.json(401, {"error": "Entre na sua conta para ver o ranking."})
                 return
+            try:
+                query = parse_qs(self.path.partition("?")[2], max_num_fields=10)
+                period = query.get("period", ["all"])[0]
+                days = {"all": None, "7": 7, "30": 30}[period]
+            except (KeyError, ValueError):
+                self.json(400, {"error": "Período inválido."})
+                return
+            since = None if days is None else time.time() - days * 86400
             with closing(self.server.game.connect()) as db:
-                ranking = leaderboard(db, account["player"], len(QUESTIONS))
+                ranking = leaderboard(db, account["player"], len(QUESTIONS), since)
             self.json(200, ranking)
         elif route == "/api/dashboard":
             account = self.account()

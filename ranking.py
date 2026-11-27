@@ -27,7 +27,7 @@ def comeback(rounds, winner):
     return False
 
 
-def leaderboard(db, viewer, hard_level):
+def leaderboard(db, viewer, hard_level, since=None):
     matches = db.execute("""
         SELECT m.first, m.second, m.data, first_player.name AS first_name, second_player.name AS second_name
         FROM matches AS m
@@ -35,8 +35,8 @@ def leaderboard(db, viewer, hard_level):
         JOIN accounts AS second_account ON second_account.player=m.second
         JOIN players AS first_player ON first_player.token=m.first
         JOIN players AS second_player ON second_player.token=m.second
-        WHERE m.ended IS NOT NULL
-    """)
+        WHERE m.ended IS NOT NULL AND (? IS NULL OR m.ended>=?)
+    """, (since, since))
     hard_prefix = f"{hard_level}:"
     players = {}
     confrontations = defaultdict(Counter)

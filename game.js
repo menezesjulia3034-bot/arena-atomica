@@ -92,6 +92,7 @@ $('dashboard-training-history').addEventListener('click',()=>practice.openHistor
 $('dashboard-study').addEventListener('click',()=>study.resume());
 $('ranking-tab').addEventListener('click',()=>setView('ranking'));
 $('ranking-retry').addEventListener('click',loadRanking);
+$('ranking-period').addEventListener('change',loadRanking);
 $('menu-tab').addEventListener('click',()=>setView('arena'));
 $('history-tab').addEventListener('click',()=>setView('history'));
 $('profile-history').addEventListener('click',()=>setView('history'));
@@ -117,7 +118,8 @@ async function loadRanking() {
   $('ranking-own').hidden=true;
   $('ranking-retry').hidden=true;
   try {
-    const response=await fetch('/api/ranking',{
+    const query=new URLSearchParams({period:$('ranking-period').value});
+    const response=await fetch('/api/ranking?'+query,{
       signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),
     });
     if(!current()) return;
@@ -137,7 +139,7 @@ async function loadRanking() {
       row.append(player,make('strong',entry.points+' pts'));
       return row;
     }));
-    status.textContent=entries.length ? '' : 'O ranking aparecerá depois do primeiro duelo concluído.';
+    status.textContent=entries.length ? '' : 'Nenhum duelo concluído neste período.';
     $('ranking-own').hidden=!own;
     $('ranking-own-summary').textContent=own ? own.position+'º · '+own.points+' pontos' : '';
   } catch {
@@ -796,6 +798,7 @@ async function request(action,payload) {
         historyLoad?.abort();
         rankingLoad?.abort();
         $('ranking-list').replaceChildren();
+        $('ranking-period').value='all';
         $('ranking-own').hidden=true;
         practice.clear();
         study.clear();
